@@ -1,3 +1,4 @@
+
 {
   "hosting": {
     "public": ".",
@@ -9,8 +10,12 @@
       "**/node_modules/**",
       ".git/**",
       "reports/**",
+      "scratch/**",
+      "tests/**",
       ".vscode/**",
-      "README.md"
+      "README.md",
+      "ANTI_10_FINAL_IMPLEMENTATION_REPORT.md",
+      "WANDERINDIA_PROJECT_AUDIT.md"
     ]
   }
 }
