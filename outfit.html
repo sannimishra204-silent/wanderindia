@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Destination Outfit Guide &amp; Visual Library — WanderIndia</title>
+  <meta
+    name="description"
+    content="Destination-aware, month-based outfit guides, official temple attire guidelines, and curated visual libraries for India's 13 premier destinations."
+  >
+
+  <!-- Google Fonts Preconnect -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="planner.css">
+  <link rel="stylesheet" href="outfit.css">
+</head>
+<body class="outfit-page-body">
+  <!-- Skip to Content Accessibility Link -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Global Header Navigation -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a class="brand" href="index.html#home" aria-label="WanderIndia home">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span class="brand-name">Wander<span>India</span></span>
+      </a>
+
+      <!-- Mobile Navigation Hamburger Toggle -->
+      <button
+        class="menu-toggle"
+        id="menu-toggle"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="primary-navigation"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <!-- Primary Navigation Links -->
+      <nav class="primary-navigation" id="primary-navigation" aria-label="Main navigation">
+        <a class="nav-link" href="index.html#home">Home</a>
+        <a class="nav-link" href="index.html#destinations">Destinations</a>
+        <a class="nav-link" href="planner.html">Trip Planner</a>
+        <a class="nav-link active" href="outfit.html" aria-current="page">Outfit Guide</a>
+        <a class="nav-link" href="safety.html">Safety Center</a>
+        <a class="nav-link" href="wishlist.html" id="nav-wishlist-link">Wishlist <span class="nav-badge" id="nav-wishlist-count" hidden>0</span></a>
+        <a class="nav-cta" href="planner.html">
+          Plan a Trip
+          <span aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main id="main-content" tabindex="-1">
+    <!-- Standalone Hero Section -->
+    <section class="outfit-hero" aria-labelledby="outfit-hero-title">
+      <div class="container outfit-hero-inner">
+        <span class="hero-kicker">WanderIndia Visual Library</span>
+        <h1 id="outfit-hero-title" class="outfit-hero-heading">
+          Destination Visual Library &amp; Outfit Guide
+        </h1>
+        <p class="outfit-hero-tagline">
+          Explore destination visual experiences, verified cultural temple dress codes, and climate-matched clothing references across India.
+        </p>
+
+        <!-- Planner-to-Outfit Handoff Notice Banner -->
+        <div id="planner-handoff-banner" class="planner-handoff-banner" hidden role="status" aria-live="polite">
+          <span class="handoff-icon" aria-hidden="true">🧭</span>
+          <div class="handoff-text">
+            <strong>Active Trip Synchronized:</strong>
+            <span id="handoff-trip-details">Destination &amp; Month loaded from Trip Planner</span>
+          </div>
+          <a href="planner.html" id="handoff-back-link" class="button button-small button-outline-dark">
+            Back to Planner ↗
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Destination Selector Strip -->
+    <section class="container dest-selector-section" aria-label="Select Destination">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-title-sm">1. Choose a Destination</h2>
+          <p class="section-sub-sm">Explore visual experiences and tailored wardrobes across 13 curated destinations</p>
+        </div>
+        <span class="dest-counter-pill" id="dest-counter-pill">13 Destinations Available</span>
+      </div>
+
+      <!-- Image-Backed Destination Selection Grid -->
+      <div class="dest-card-grid" id="dest-card-grid" role="radiogroup" aria-label="Destination selection cards">
+        <!-- Injected dynamically via outfit.js -->
+      </div>
+    </section>
+
+    <!-- Travel Month Selector Bar -->
+    <section class="container month-selector-section" aria-label="Select Travel Month">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-title-sm">2. Select Travel Month</h2>
+          <p class="section-sub-sm">Calibrates 30-year IMD climatological normals and seasonal fabric layering</p>
+        </div>
+        <span class="season-badge" id="current-season-badge">Peak Winter</span>
+      </div>
+
+      <!-- Month Selector Pills -->
+      <div class="month-pills-row" id="month-pills-row" role="radiogroup" aria-label="Travel month selection">
+        <button type="button" class="month-pill" data-month="1"><span>Jan</span> <small>Winter</small></button>
+        <button type="button" class="month-pill" data-month="2"><span>Feb</span> <small>Late Winter</small></button>
+        <button type="button" class="month-pill" data-month="3"><span>Mar</span> <small>Spring</small></button>
+        <button type="button" class="month-pill" data-month="4"><span>Apr</span> <small>Summer</small></button>
+        <button type="button" class="month-pill" data-month="5"><span>May</span> <small>Peak Heat</small></button>
+        <button type="button" class="month-pill" data-month="6"><span>Jun</span> <small>Monsoon Arr.</small></button>
+        <button type="button" class="month-pill" data-month="7"><span>Jul</span> <small>Monsoon</small></button>
+        <button type="button" class="month-pill" data-month="8"><span>Aug</span> <small>Monsoon</small></button>
+        <button type="button" class="month-pill" data-month="9"><span>Sep</span> <small>Post-Monsoon</small></button>
+        <button type="button" class="month-pill" data-month="10"><span>Oct</span> <small>Autumn</small></button>
+        <button type="button" class="month-pill active" data-month="11"><span>Nov</span> <small>Early Winter</small></button>
+        <button type="button" class="month-pill" data-month="12"><span>Dec</span> <small>Peak Winter</small></button>
+      </div>
+    </section>
+
+    <!-- Travel Group Selector Bar (ANTI-09A Step 3) -->
+    <section class="container group-selector-section" aria-label="Select Travel Group">
+      <div class="section-title-row">
+        <div>
+          <h2 class="section-title-sm">3. Select Travel Group</h2>
+          <p class="section-sub-sm">Personalizes wardrobe recommendations, coordination palettes, and family essentials</p>
+        </div>
+        <span class="group-badge" id="current-group-badge">Couple (2 Adults)</span>
+      </div>
+
+      <!-- Group Selector Pills -->
+      <div class="group-pills-row" id="group-pills-row" role="radiogroup" aria-label="Travel group selection">
+        <button type="button" class="group-pill" data-group="solo" role="radio" aria-checked="false">
+          <span class="group-icon" aria-hidden="true">👤</span>
+          <span class="group-name">Solo</span>
+          <small>Independent Explorer</small>
+        </button>
+        <button type="button" class="group-pill active" data-group="couple" role="radio" aria-checked="true">
+          <span class="group-icon" aria-hidden="true">👫</span>
+          <span class="group-name">Couple</span>
+          <small>Color Coordination</small>
+        </button>
+        <button type="button" class="group-pill" data-group="family" role="radio" aria-checked="false">
+          <span class="group-icon" aria-hidden="true">👨‍👩‍👧‍👦</span>
+          <span class="group-name">Family</span>
+          <small>Parents &amp; Children</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Dynamic Showcase Area -->
+    <div class="container outfit-showcase-container">
+      <!-- Section A: Destination Visual Experience -->
+      <section class="showcase-card dest-experience-card" id="dest-experience-card" aria-labelledby="experience-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">📸</span>
+          <div>
+            <h3 id="experience-title" class="showcase-card-heading">Visual Destination Experience</h3>
+            <p class="showcase-card-sub">
+              Currently viewing:
+              <strong class="selected-dest-heading" id="selected-destination-heading">Varanasi</strong>
+              — explore iconic places, local attractions and signature experiences.
+            </p>
+          </div>
+        </div>
+
+        <!-- Hero Panorama Backdrop Card -->
+        <div class="dest-hero-backdrop" id="dest-hero-backdrop">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+
+        <!-- 5-6 Activity Visual Cards Grid -->
+        <div class="activity-cards-header">
+          <h4>Signature Destination Activities &amp; Recommended Attire</h4>
+          <span class="field-hint">Photography depicts actual destination locations &amp; experiences</span>
+        </div>
+        <div class="activity-cards-grid" id="activity-cards-grid">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Section B: Climatological Normals & Official Temple Dress Code -->
+      <section class="showcase-card climate-rules-card" id="climate-rules-card" aria-labelledby="climate-rules-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">🏛️</span>
+          <div>
+            <h3 id="climate-rules-title" class="showcase-card-heading">Climate Normals &amp; Official Cultural Protocols</h3>
+            <p class="showcase-card-sub">IMD 1991–2020 climatological averages and official religious shrine etiquette</p>
+          </div>
+        </div>
+
+        <!-- Climatological Metrics Grid -->
+        <div class="climate-normals-strip" id="climate-normals-strip">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+
+        <!-- Cultural & Temple Dress Code Advisory Box -->
+        <div class="cultural-advisory-box" id="cultural-advisory-box">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Section C: Travel Fashion Editorial Lookbook (Category Filtered) -->
+      <section class="showcase-card outfit-gallery-card" id="outfit-gallery-card" aria-labelledby="gallery-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">👗</span>
+          <div>
+            <h3 id="gallery-title" class="showcase-card-heading">Destination Travel Fashion Lookbook &amp; Wardrobe Guide</h3>
+            <p class="showcase-card-sub">Curated complete travel ensembles worn by real travelers in destination settings — authentic styling, terrain-tested footwear, and cultural decorum</p>
+          </div>
+        </div>
+
+        <!-- Outfit Category Filter Tabs (Demographic Collections per ANTI-09A / ANTI-10) -->
+        <div class="outfit-filter-tabs" id="outfit-filter-tabs" role="tablist" aria-label="Lookbook Traveller Categories">
+          <button type="button" class="filter-tab active" data-category="all" role="tab" aria-selected="true">All Outfits</button>
+          <button type="button" class="filter-tab" data-category="solo" role="tab" aria-selected="false">Solo (Men &amp; Women)</button>
+          <button type="button" class="filter-tab" data-category="men" role="tab" aria-selected="false">Men</button>
+          <button type="button" class="filter-tab" data-category="women" role="tab" aria-selected="false">Women</button>
+          <button type="button" class="filter-tab" data-category="couples" role="tab" aria-selected="false">Couple</button>
+          <button type="button" class="filter-tab" data-category="families" role="tab" aria-selected="false">Family (incl. Kids)</button>
+          <button type="button" class="filter-tab" data-category="kids_girls" role="tab" aria-selected="false">Girls &amp; Kids</button>
+        </div>
+
+        <!-- Seasonal Filters & Destination-Scoped Search Bar (ANTI-10) -->
+        <div class="lookbook-controls-bar" id="lookbook-controls-bar">
+          <div class="outfit-season-tabs" id="outfit-season-tabs" role="tablist" aria-label="Lookbook Seasonal Filters">
+            <button type="button" class="season-tab active" data-season="all" role="tab" aria-selected="true">All Seasons</button>
+            <button type="button" class="season-tab" data-season="summer" role="tab" aria-selected="false">☀️ Summer</button>
+            <button type="button" class="season-tab" data-season="monsoon" role="tab" aria-selected="false">🌧️ Monsoon</button>
+            <button type="button" class="season-tab" data-season="winter" role="tab" aria-selected="false">❄️ Winter</button>
+          </div>
+          <div class="lookbook-search-wrap">
+            <input
+              type="search"
+              id="lookbook-search-input"
+              class="lookbook-search-input"
+              placeholder="Search outfits, fabrics, activities in this destination..."
+              aria-label="Search outfits within selected destination"
+            >
+            <button type="button" id="lookbook-search-clear" class="lookbook-search-clear" hidden aria-label="Clear outfit search">✕</button>
+          </div>
+        </div>
+
+        <!-- Destination Styling Context Bar -->
+        <div class="lookbook-context-bar" id="lookbook-context-bar">
+          <span class="context-tag" id="lookbook-dest-tag">Featuring curated editorial styling for <strong>Varanasi</strong></span>
+          <span class="context-sub">Editorial styling recommendations grounded in regional terrain, culture, and climate</span>
+        </div>
+
+        <!-- Outfit Cards Grid -->
+        <div class="outfit-cards-grid" id="outfit-cards-grid">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Section D: Couple Styling & Family Practicality -->
+      <section class="showcase-card personas-card" id="personas-card" aria-labelledby="personas-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">👫</span>
+          <div>
+            <h3 id="personas-title" class="showcase-card-heading">Couple Palette Harmony &amp; Family Guidance</h3>
+            <p class="showcase-card-sub">Color-coordinated tones for pairs and stain-resistant, sun-safe tips for families</p>
+          </div>
+        </div>
+
+        <div class="personas-grid-container" id="personas-grid-container">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Section E: Day-Wise Activity-Matched Wardrobe Timeline -->
+      <section class="showcase-card daywise-card" id="daywise-card" aria-labelledby="daywise-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">🗓️</span>
+          <div>
+            <h3 id="daywise-title" class="showcase-card-heading">Day-by-Day Activity-Matched Outfits</h3>
+            <p class="showcase-card-sub">Contextual attire matching scheduled temples, trails, boat rides, and evening dining</p>
+          </div>
+        </div>
+
+        <div class="daywise-timeline-container" id="daywise-timeline-container">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Section F: Interactive Categorized Packing Checklist -->
+      <section class="showcase-card packing-showcase-card" id="packing-showcase-card" aria-labelledby="packing-title">
+        <div class="card-header-bar">
+          <span class="card-icon" aria-hidden="true">🎒</span>
+          <div>
+            <h3 id="packing-title" class="showcase-card-heading">Destination &amp; Climate Packing Checklist</h3>
+            <p class="showcase-card-sub">Interactive checklist adapted to destination weather extremes and temple requirements</p>
+          </div>
+        </div>
+
+        <div class="packing-toolbar-wrap" id="packing-toolbar"></div>
+
+        <div class="packing-columns-grid" id="packing-columns-grid">
+          <!-- Populated dynamically via outfit.js -->
+        </div>
+      </section>
+
+      <!-- Action Buttons & Trip Planner Handoff -->
+      <div class="outfit-page-actions">
+        <button type="button" class="button button-primary" id="btn-print-standalone-guide">
+          <span aria-hidden="true">🖨️</span> Print / Save Complete Outfit Guide (PDF)
+        </button>
+        <a href="planner.html" id="btn-planner-handoff" class="button button-outline-dark">
+          🧭 Plan Complete Trip in Smart Planner →
+        </a>
+      </div>
+    </div>
+
+    <!-- Hidden Printable Guide Container for window.print() -->
+    <div id="wanderindia-print-container" class="wanderindia-print-container" hidden aria-hidden="true"></div>
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand footer-brand" href="index.html#home" aria-label="WanderIndia home">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span class="brand-name">Wander<span>India</span></span>
+      </a>
+      <p>
+        Destination visual experiences and outfit guidance grounded in IMD 1991–2020 normals and official temple charters. Explore responsibly and respect local cultural traditions.
+      </p>
+      <div class="footer-links">
+        <a href="index.html#home">Home</a>
+        <a href="index.html#destinations">Destinations</a>
+        <a href="planner.html">Trip Planner</a>
+        <a href="outfit.html">Outfit Guide</a>
+        <a href="safety.html">Safety Center</a>
+      </div>
+      <p class="copyright">&copy; <span id="current-year">2026</span> WanderIndia. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="data/discovery.js"></script>
+  <script src="data/planner-rates.js"></script>
+  <script src="data/outfits-data.js"></script>
+  <script src="data/visual-library.js"></script>
+  <script src="planner-outfit-engine.js"></script>
+  <script src="outfit.js"></script>
+</body>
+</html>
