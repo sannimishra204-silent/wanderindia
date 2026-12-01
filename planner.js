@@ -1438,13 +1438,39 @@
   // LocalStorage Key
   const STORAGE_KEY = "wanderindia_saved_trip";
 
+  // In-memory reference to the exact serialized string retrieved from localStorage (ANTI-02)
+  let inMemoryRawSavedTripString = null;
+  let inMemoryLoadedTrip = null;
+
   // ---------------------------------------------------------------------------
   // 2. DOM Utilities & Storage Helpers
   // ---------------------------------------------------------------------------
+  function readSavedTripRaw(key = STORAGE_KEY) {
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        return window.localStorage.getItem(key);
+      }
+    } catch (e) {
+      console.warn("localStorage read prevented or unavailable:", e);
+    }
+    return null;
+  }
+
+  function getRawSavedTripString() {
+    return inMemoryRawSavedTripString;
+  }
+
+  function getLoadedTripData() {
+    return inMemoryLoadedTrip;
+  }
+
   function safeGetStorage(key) {
     try {
       if (typeof window !== "undefined" && window.localStorage) {
         const item = window.localStorage.getItem(key);
+        if (key === STORAGE_KEY) {
+          inMemoryRawSavedTripString = item;
+        }
         return item ? JSON.parse(item) : null;
       }
     } catch (e) {
@@ -1456,7 +1482,11 @@
   function safeSetStorage(key, value) {
     try {
       if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem(key, JSON.stringify(value));
+        const serialized = JSON.stringify(value);
+        window.localStorage.setItem(key, serialized);
+        if (key === STORAGE_KEY) {
+          inMemoryRawSavedTripString = serialized;
+        }
         return true;
       }
     } catch (e) {
@@ -1469,12 +1499,298 @@
     try {
       if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.removeItem(key);
+        if (key === STORAGE_KEY) {
+          inMemoryRawSavedTripString = null;
+          inMemoryLoadedTrip = null;
+        }
         return true;
       }
     } catch (e) {
       console.warn("localStorage remove prevented or unavailable:", e);
     }
     return false;
+  }
+
+  /**
+   * The 6 canonical expense categories for V2 itemized budgeting.
+   */
+  const V2_CANONICAL_CATEGORIES = Object.freeze([
+    "intercityTransport",
+    "accommodation",
+    "food",
+    "localTransport",
+    "activities",
+    "miscellaneous"
+  ]);
+
+  const V2_CANONICAL_EXPENSE_FIELDS = Object.freeze([
+    "amount",
+    "currency",
+    "status",
+    "notes",
+    "source"
+  ]);
+
+  const V2_CANONICAL_STATUSES = Object.freeze([
+    "estimated",
+    "user_entered",
+    "published",
+    "unavailable"
+  ]);
+
+  const V2_CANONICAL_CURRENCIES = Object.freeze(["INR"]);
+
+  /**
+   * Validates that an existing V2 payload conforms strictly to the V2 schema specification.
+   * Ensures missing, malformed, or invalid fields are rejected and never treated as valid.
+   *
+   * @param {any} payload
+   * @returns {{ isValid: boolean, errors: string[] }}
+   */
+  function validateV2TripPayload(payload) {
+    const errors = [];
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return { isValid: false, errors: ["Payload must be a non-empty object."] };
+    }
+
+    if (payload.schema_version !== "2.0") {
+      errors.push("Missing or invalid schema_version (expected '2.0').");
+    }
+
+    // Destination validation
+    if (!payload.destination || typeof payload.destination !== "string" || !PLANNER_DESTINATIONS[payload.destination]) {
+      errors.push(`Invalid or unrecognised destination: '${payload.destination}'.`);
+    }
+
+    // Duration validation (safe integer 1-14)
+    const tripDays = payload.tripDays !== undefined ? payload.tripDays : payload.duration;
+    if (typeof tripDays !== "number" || !Number.isInteger(tripDays) || tripDays < 1 || tripDays > 14) {
+      errors.push(`Invalid tripDays (must be integer 1 to 14): ${tripDays}.`);
+    }
+
+    // Accommodation nights validation (safe non-negative integer)
+    if (payload.accommodationNights !== undefined && payload.accommodationNights !== null) {
+      if (typeof payload.accommodationNights !== "number" || !Number.isInteger(payload.accommodationNights) || payload.accommodationNights < 0 || !Number.isSafeInteger(payload.accommodationNights)) {
+        errors.push(`Invalid accommodationNights (must be integer >= 0): ${payload.accommodationNights}.`);
+      }
+    }
+
+    // Traveller counts validation
+    const adults = payload.adults !== undefined ? payload.adults : (payload.travellers ? payload.travellers.adults : null);
+    if (typeof adults !== "number" || !Number.isInteger(adults) || adults < 0 || adults > 10) {
+      errors.push(`Invalid adults count (must be integer 0 to 10): ${adults}.`);
+    }
+
+    if (payload.children !== undefined && payload.children !== null) {
+      if (typeof payload.children !== "number" || !Number.isInteger(payload.children) || payload.children < 0 || payload.children > 10) {
+        errors.push(`Invalid children count (must be integer 0 to 10): ${payload.children}.`);
+      }
+    }
+
+    if (payload.infants !== undefined && payload.infants !== null) {
+      if (typeof payload.infants !== "number" || !Number.isInteger(payload.infants) || payload.infants < 0 || payload.infants > 10) {
+        errors.push(`Invalid infants count (must be integer 0 to 10): ${payload.infants}.`);
+      }
+    }
+
+    // Contingency percentage validation: null when unsupplied, or finite number 0 to 100
+    if (payload.contingencyPercentage === undefined) {
+      errors.push("contingencyPercentage must be explicitly provided as a number (0 to 100) or null.");
+    } else if (payload.contingencyPercentage !== null) {
+      if (typeof payload.contingencyPercentage !== "number" || !Number.isFinite(payload.contingencyPercentage)) {
+        errors.push(`Invalid contingencyPercentage (must be a finite number 0 to 100 or null). Received: ${payload.contingencyPercentage}.`);
+      } else if (payload.contingencyPercentage < 0 || payload.contingencyPercentage > 100) {
+        errors.push(`Contingency percentage must be between 0 and 100. Received: ${payload.contingencyPercentage}.`);
+      }
+    }
+
+    // Resolve constants from budget engine if available
+    const budgetEngine = (typeof window !== "undefined" && window.WANDERINDIA_BUDGET_ENGINE)
+      ? window.WANDERINDIA_BUDGET_ENGINE
+      : (typeof WANDERINDIA_BUDGET_ENGINE !== "undefined" ? WANDERINDIA_BUDGET_ENGINE : null);
+
+    const categories = (budgetEngine && Array.isArray(budgetEngine.CATEGORIES))
+      ? budgetEngine.CATEGORIES
+      : V2_CANONICAL_CATEGORIES;
+    const categorySet = new Set(categories);
+
+    const validProps = (budgetEngine && Array.isArray(budgetEngine.VALID_EXPENSE_PROPERTIES))
+      ? budgetEngine.VALID_EXPENSE_PROPERTIES
+      : V2_CANONICAL_EXPENSE_FIELDS;
+    const propSet = new Set(validProps);
+
+    const validStatuses = (budgetEngine && Array.isArray(budgetEngine.VALID_STATUSES))
+      ? budgetEngine.VALID_STATUSES
+      : V2_CANONICAL_STATUSES;
+
+    const validCurrencies = (budgetEngine && Array.isArray(budgetEngine.VALID_CURRENCIES))
+      ? budgetEngine.VALID_CURRENCIES
+      : V2_CANONICAL_CURRENCIES;
+
+    const maxSafeRupees = (budgetEngine && typeof budgetEngine.MAX_SAFE_RUPEES === "number")
+      ? budgetEngine.MAX_SAFE_RUPEES
+      : Math.floor(Number.MAX_SAFE_INTEGER / 100);
+
+    // Expenses object validation
+    if (!payload.expenses || typeof payload.expenses !== "object" || Array.isArray(payload.expenses)) {
+      errors.push("Expenses data is required and must be an object containing all six categories.");
+    } else {
+      // Check for unexpected extra categories
+      Object.keys(payload.expenses).forEach(key => {
+        if (!categorySet.has(key)) {
+          errors.push(`Unknown expense category '${key}'. Supported categories are: ${categories.join(", ")}.`);
+        }
+      });
+
+      // Require all 6 canonical categories
+      categories.forEach(cat => {
+        if (!(cat in payload.expenses) || payload.expenses[cat] === undefined || payload.expenses[cat] === null) {
+          errors.push(`Missing required expense category '${cat}'.`);
+          return;
+        }
+
+        const item = payload.expenses[cat];
+        if (typeof item !== "object" || Array.isArray(item)) {
+          errors.push(`Expense category '${cat}' must be an object containing all 5 canonical fields.`);
+          return;
+        }
+
+        // Check for missing canonical fields
+        validProps.forEach(field => {
+          if (!(field in item) || item[field] === undefined) {
+            errors.push(`Category '${cat}' is missing required field '${field}'.`);
+          }
+        });
+
+        // Check for unexpected extra properties
+        Object.keys(item).forEach(prop => {
+          if (!propSet.has(prop)) {
+            errors.push(`Category '${cat}' has unknown property '${prop}'. Supported properties are: ${validProps.join(", ")}.`);
+          }
+        });
+
+        // Currency validation
+        if (item.currency !== undefined) {
+          if (typeof item.currency !== "string" || !validCurrencies.includes(item.currency)) {
+            errors.push(`Category '${cat}' has invalid currency '${item.currency}'. Supported currency: INR.`);
+          }
+        }
+
+        // Status validation
+        if (typeof item.status !== "string" || !validStatuses.includes(item.status)) {
+          errors.push(`Category '${cat}' has invalid status '${item.status}'. Supported statuses are: ${validStatuses.join(", ")}.`);
+        }
+
+        // Amount & Status coupling rules
+        if (item.amount === null) {
+          if (item.status !== "unavailable") {
+            errors.push(`Category '${cat}' has null amount but status is '${item.status}'. If amount is null, status must be 'unavailable'.`);
+          }
+        } else if (typeof item.amount === "number") {
+          if (!Number.isFinite(item.amount)) {
+            errors.push(`Category '${cat}' amount must be a finite number. Received: ${item.amount}.`);
+          } else if (item.amount < 0) {
+            errors.push(`Category '${cat}' amount cannot be negative. Received: ${item.amount}.`);
+          } else if (item.amount > maxSafeRupees) {
+            errors.push(`Category '${cat}' amount exceeds maximum safe monetary limit (${maxSafeRupees}). Received: ${item.amount}.`);
+          } else if (item.status === "unavailable") {
+            errors.push(`Category '${cat}' has numeric amount (${item.amount}) but status is 'unavailable'. Unavailable expenses must retain a null amount.`);
+          }
+        } else if (item.amount !== undefined) {
+          errors.push(`Category '${cat}' amount must be a finite number or null. Received: ${typeof item.amount}.`);
+        }
+
+        // Notes and Source validation
+        if (item.notes !== undefined && item.notes !== null && typeof item.notes !== "string") {
+          errors.push(`Category '${cat}' notes must be a string or null. Received: ${typeof item.notes}.`);
+        }
+
+        if (item.source !== undefined && item.source !== null && typeof item.source !== "string") {
+          errors.push(`Category '${cat}' source must be a string or null. Received: ${typeof item.source}.`);
+        }
+      });
+    }
+
+    return {
+      isValid: errors.length === 0,
+      errors: errors
+    };
+  }
+
+  /**
+   * Adapts a stored trip payload (legacy V1 or modern V2) in-memory.
+   * Never mutates localStorage or writes to storage.
+   *
+   * @param {Object|string} parsedOrRaw - Stored JSON string or parsed object
+   * @param {Object} [travellerEngine] - Optional calculation engine override
+   * @returns {Object|null}
+   */
+  function adaptStoredTrip(parsedOrRaw, travellerEngine) {
+    if (parsedOrRaw === null || parsedOrRaw === undefined) return null;
+    let parsed = parsedOrRaw;
+    if (typeof parsedOrRaw === "string") {
+      try {
+        parsed = JSON.parse(parsedOrRaw);
+      } catch (e) {
+        return null;
+      }
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+
+    // Validate modern V2 schema if schema_version === "2.0"
+    if (parsed.schema_version === "2.0") {
+      const v2Val = validateV2TripPayload(parsed);
+      if (v2Val.isValid) {
+        return parsed;
+      }
+      console.warn("Stored V2 trip failed schema validation:", v2Val.errors);
+      return null;
+    }
+
+    // Resolve traveller calculation engine
+    const engine = travellerEngine
+      || (typeof window !== "undefined" ? window.WANDERINDIA_TRAVELLER_ENGINE : null)
+      || (typeof WANDERINDIA_TRAVELLER_ENGINE !== "undefined" ? WANDERINDIA_TRAVELLER_ENGINE : null);
+
+    if (engine && typeof engine.adaptLegacyV1Trip === "function") {
+      const adaptedResult = engine.adaptLegacyV1Trip(parsed);
+      if (adaptedResult && adaptedResult.success && adaptedResult.adaptedTrip) {
+        return adaptedResult.adaptedTrip;
+      }
+    }
+
+    // Pure in-memory fallback if traveller engine is not available in environment
+    const days = parseInt(parsed.duration !== undefined ? parsed.duration : parsed.days, 10) || 5;
+    const adults = parseInt(parsed.adults !== undefined ? parsed.adults : parsed.travellers, 10) || 2;
+    const children = parseInt(parsed.children, 10) || 0;
+    const infants = parseInt(parsed.infants, 10) || 0;
+    const nights = Math.max(0, days - 1);
+
+    return {
+      destination: typeof parsed.destination === "string" ? parsed.destination : "",
+      duration: days,
+      tripDays: days,
+      accommodationNights: nights,
+      adults: adults,
+      children: children,
+      infants: infants,
+      travellers: {
+        adults: adults,
+        children: children,
+        infants: infants,
+        total: adults + children + infants
+      },
+      departureCity: typeof parsed.departureCity === "string" ? parsed.departureCity : "Mumbai",
+      totalBudget: parsed.totalBudget !== undefined && parsed.totalBudget !== null
+        ? String(parsed.totalBudget)
+        : (parsed.budget !== undefined && parsed.budget !== null ? String(parsed.budget) : ""),
+      interests: Array.isArray(parsed.interests) ? [...parsed.interests] : ["culture", "nature", "food"],
+      travelStyle: typeof parsed.travelStyle === "string" ? parsed.travelStyle : "balanced",
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : new Date().toISOString(),
+      _isAdaptedFromV1: true
+    };
   }
 
   function formatINR(amount) {
@@ -1490,6 +1806,92 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2B. Calculation Engine Bridge (ANTI-04)
+  // ---------------------------------------------------------------------------
+  function getTravellerEngine() {
+    if (typeof window !== "undefined" && window.WANDERINDIA_TRAVELLER_ENGINE) {
+      return window.WANDERINDIA_TRAVELLER_ENGINE;
+    }
+    if (typeof WANDERINDIA_TRAVELLER_ENGINE !== "undefined") {
+      return WANDERINDIA_TRAVELLER_ENGINE;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("./planner-traveller-engine.js");
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function getBudgetEngine() {
+    if (typeof window !== "undefined" && window.WANDERINDIA_BUDGET_ENGINE) {
+      return window.WANDERINDIA_BUDGET_ENGINE;
+    }
+    if (typeof WANDERINDIA_BUDGET_ENGINE !== "undefined") {
+      return WANDERINDIA_BUDGET_ENGINE;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("./planner-budget-engine.js");
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function calculateSuggestedRooms(adults, children, infants) {
+    const engine = getTravellerEngine();
+    if (engine && typeof engine.calculateSuggestedRooms === "function") {
+      return engine.calculateSuggestedRooms(adults, children, infants);
+    }
+    const a = parseInt(adults, 10) || 0;
+    return {
+      success: true,
+      suggestedRooms: Math.max(1, Math.ceil(a / 2)),
+      warnings: []
+    };
+  }
+
+  function validateRoomSelection(adults, selectedRooms) {
+    const engine = getTravellerEngine();
+    if (engine && typeof engine.validateRoomSelection === "function") {
+      return engine.validateRoomSelection(adults, selectedRooms);
+    }
+    return { isValid: true, errors: [], warnings: [] };
+  }
+
+  function calculateAccommodationExpense(selectedRooms, accommodationNights, rateObj) {
+    const engine = getTravellerEngine();
+    if (engine && typeof engine.calculateAccommodationExpense === "function") {
+      return engine.calculateAccommodationExpense(selectedRooms, accommodationNights, rateObj);
+    }
+    return { success: false, errors: ["Traveller engine not loaded"], isAvailable: false, expense: null };
+  }
+
+  function calculateFoodExpense(travellersObj, ratesObj, tripDays) {
+    const engine = getTravellerEngine();
+    if (engine && typeof engine.calculateFoodExpense === "function") {
+      return engine.calculateFoodExpense(travellersObj, ratesObj, tripDays);
+    }
+    return { success: false, errors: ["Traveller engine not loaded"], isAvailable: false, expense: null };
+  }
+
+  function calculateItemizedBudget(params) {
+    const engine = getBudgetEngine();
+    if (engine && typeof engine.calculateItemizedBudget === "function") {
+      return engine.calculateItemizedBudget(params);
+    }
+    return { success: false, errors: ["Budget engine not loaded"], data: null };
+  }
+
+  function validateTripGeneration(params) {
+    const engine = getTravellerEngine();
+    if (engine && typeof engine.validateTripGeneration === "function") {
+      return engine.validateTripGeneration(params);
+    }
+    return { isValid: true, errors: [] };
   }
 
   // ---------------------------------------------------------------------------
@@ -1651,7 +2053,12 @@
       ? travelStyle
       : "balanced";
 
-    const dailyRate = dest.dailyRates[styleKey] || dest.dailyRates.balanced;
+    // Resolve rate: prefer centralized WANDERINDIA_PLANNER_RATES if available, fallback to dest.dailyRates
+    const centralRates = (typeof window !== "undefined" && window.WANDERINDIA_PLANNER_RATES)
+      ? window.WANDERINDIA_PLANNER_RATES.getDailyRates(destKey)
+      : null;
+    const rates = centralRates || dest.dailyRates;
+    const dailyRate = rates[styleKey] || rates.balanced;
 
     // Total Cost
     const totalCost = Math.round(dailyRate * weightedTravellers * numDays);
@@ -1760,16 +2167,56 @@
     const durationNumber = document.querySelector("#duration-number");
     const durationBadge = document.querySelector("#duration-badge");
     const durationChips = document.querySelectorAll(".duration-chips .chip-btn");
+
+    // Duration: Nights (ANTI-01 & ANTI-02)
+    const nightsNumber = document.querySelector("#nights-number");
+    const nightsMinus = document.querySelector("#nights-minus");
+    const nightsPlus = document.querySelector("#nights-plus");
+    const nightsBadge = document.querySelector("#nights-badge");
+
+    // Travellers (Adults, Children, Infants)
     const adultsInput = document.querySelector("#adults-count");
     const adultsMinus = document.querySelector("#adults-minus");
     const adultsPlus = document.querySelector("#adults-plus");
     const childrenInput = document.querySelector("#children-count");
     const childrenMinus = document.querySelector("#children-minus");
     const childrenPlus = document.querySelector("#children-plus");
+    const infantsInput = document.querySelector("#infants-count");
+    const infantsMinus = document.querySelector("#infants-minus");
+    const infantsPlus = document.querySelector("#infants-plus");
+
+    // Room Allocation
+    const roomsInput = document.querySelector("#rooms-count");
+    const roomsMinus = document.querySelector("#rooms-minus");
+    const roomsPlus = document.querySelector("#rooms-plus");
+    const suggestedRoomsInput = document.querySelector("#suggested-rooms");
+    const suggestedRoomsBadge = document.querySelector("#suggested-rooms-badge");
+
+    // Contingency Percentage Input (0-100%)
+    const contingencyInput = document.querySelector("#contingency-percentage");
+
     const totalBudgetInput = document.querySelector("#total-budget");
     const budgetPreview = document.querySelector("#budget-preview");
     const destinationPreview = document.querySelector("#destination-preview-pill");
     const btnReset = document.querySelector("#btn-reset");
+    const summaryTargetVarianceRow = document.querySelector("#summary-target-variance-row");
+    const summaryVarianceVal = document.querySelector("#summary-variance-val");
+
+    // ANTI-08: Smart Outfit Engine Elements
+    const travelMonthSelect = document.querySelector("#travel-month");
+    const travelSeasonBadge = document.querySelector("#travel-season-badge");
+    const outfitSection = document.querySelector("#outfit-section");
+    const outfitClimateCard = document.querySelector("#outfit-climate-card");
+    const outfitAdvisoryBanner = document.querySelector("#outfit-advisory-banner");
+    const lookbookGrid = document.querySelector("#lookbook-grid");
+    const outfitPersonasGrid = document.querySelector("#outfit-personas-grid");
+    const dayOutfitsContainer = document.querySelector("#day-outfits-container");
+    const packingGrid = document.querySelector("#packing-grid");
+    const plannerPackingToolbar = document.querySelector("#planner-packing-toolbar");
+    let activePlannerPackingCtrl = null;
+    let restoredSavedPackingState = null;
+    const btnPrintOutfitGuide = document.querySelector("#btn-print-outfit-guide");
+    const printContainer = document.querySelector("#wanderindia-print-container");
 
     // Results Elements
     const emptyState = document.querySelector("#planner-empty-state");
@@ -1777,21 +2224,22 @@
     const quickPickPills = document.querySelectorAll(".quick-pick-pill");
 
     // Output Banner
-    const bannerImg = document.querySelector("#trip-banner-img");
-    const bannerRegion = document.querySelector("#banner-region-pill");
-    const bannerCategory = document.querySelector("#banner-category-pill");
-    const bannerTitle = document.querySelector("#banner-destination-title");
+    const bannerImg = document.querySelector("#trip-banner-img") || document.querySelector("#banner-image");
+    const bannerRegion = document.querySelector("#banner-region-pill") || document.querySelector("#banner-region");
+    const bannerCategory = document.querySelector("#banner-category-pill") || document.querySelector("#banner-category");
+    const bannerTitle = document.querySelector("#banner-destination-title") || document.querySelector("#banner-title");
     const bannerTagline = document.querySelector("#banner-tagline");
     const bannerParamsSummary = document.querySelector("#banner-params-summary");
     const plannerSafetyLink = document.querySelector("#planner-safety-link");
-    const safetyCalloutMsg = document.querySelector("#safety-callout-message");
+    const safetyCalloutMsg = document.querySelector("#safety-callout-message") || document.querySelector("#safety-callout-msg");
 
     // Budget Output
     const costTotalDisplay = document.querySelector("#cost-total-display");
     const costPerTravellerDisplay = document.querySelector("#cost-per-traveller-display");
-    const comparisonStatus = document.querySelector("#comparison-status");
-    const comparisonDetail = document.querySelector("#comparison-detail");
-    const budgetTableBody = document.querySelector("#budget-table-body");
+    const comparisonStatus = document.querySelector("#comparison-status") || document.querySelector("#budget-comparison-status");
+    const comparisonDetail = document.querySelector("#comparison-detail") || document.querySelector("#budget-comparison-detail");
+    const budgetTableBody = document.querySelector("#budget-table-body") || document.querySelector("#budget-breakdown-body");
+    const breakdownBarsVisual = document.querySelector("#breakdown-bars-visual");
 
     // Itinerary Output
     const timelineContainer = document.querySelector("#timeline-days-container");
@@ -1807,6 +2255,25 @@
     const savedTripSummary = document.querySelector("#saved-trip-summary");
     const btnDismissAlert = document.querySelector("#btn-dismiss-saved-alert");
     const btnClearSaved = document.querySelector("#btn-clear-saved");
+
+    // Advisories and Validation Containers (ANTI-04)
+    const travellersError = document.querySelector("#travellers-error");
+    const travellersWarning = document.querySelector("#travellers-warning");
+    const roomsError = document.querySelector("#rooms-error");
+    const roomsAdvisory = document.querySelector("#rooms-advisory");
+    const nightsError = document.querySelector("#nights-error");
+    const nightsWarning = document.querySelector("#nights-warning");
+    const contingencyError = document.querySelector("#contingency-error");
+
+    // Dynamic Live Budget Summary Elements (ANTI-04)
+    const summaryKnownSubtotal = document.querySelector("#summary-known-subtotal");
+    const summaryContingencyPct = document.querySelector("#summary-contingency-pct");
+    const summaryContingencyAmount = document.querySelector("#summary-contingency-amount");
+    const summaryKnownTotal = document.querySelector("#summary-known-total");
+    const budgetCompletenessBadge = document.querySelector("#budget-completeness-badge");
+    const budgetCompletenessNotice = document.querySelector("#budget-completeness-notice");
+    const costTotalNote = document.querySelector("#cost-total-note");
+    const costPerTravellerNote = document.querySelector("#cost-per-traveller-note");
 
     // Current generation seed
     let currentRegenSeed = 0;
@@ -1903,59 +2370,281 @@
     });
 
     // -------------------------------------------------------------------------
-    // Steppers for Adults & Children
+    // Steppers and Dynamic Event Handlers (ANTI-01, ANTI-02, ANTI-04)
     // -------------------------------------------------------------------------
+    let roomsManuallyEdited = false;
+
+    function updateNightsBadge(val) {
+      if (!nightsBadge) return;
+      const n = parseInt(val, 10);
+      const safeN = (!isNaN(n) && n >= 0) ? n : 0;
+      nightsBadge.textContent = `${safeN} Night${safeN === 1 ? "" : "s"}`;
+    }
+
+    function onTravellersChange() {
+      const a = adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0;
+      const c = childrenInput ? (parseInt(childrenInput.value, 10) || 0) : 0;
+      const inf = infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0;
+      const total = a + c + inf;
+
+      const suggRes = calculateSuggestedRooms(a, c, inf);
+      if (suggRes && suggRes.success) {
+        if (suggestedRoomsInput) suggestedRoomsInput.value = suggRes.suggestedRooms;
+        if (suggestedRoomsBadge) {
+          const r = suggRes.suggestedRooms;
+          suggestedRoomsBadge.textContent = `${r} Room${r === 1 ? "" : "s"} Suggested`;
+        }
+        if (roomsInput && !roomsManuallyEdited) {
+          roomsInput.value = suggRes.suggestedRooms;
+        }
+
+        if (travellersWarning) {
+          if (suggRes.warnings && suggRes.warnings.length > 0) {
+            travellersWarning.hidden = false;
+            travellersWarning.textContent = suggRes.warnings.join(" ");
+          } else {
+            travellersWarning.hidden = true;
+            travellersWarning.textContent = "";
+          }
+        }
+      }
+
+      if (roomsInput) {
+        const curRooms = parseInt(roomsInput.value, 10) || 0;
+        const roomVal = validateRoomSelection(a, curRooms);
+        if (roomsAdvisory) {
+          if (roomVal && roomVal.warnings && roomVal.warnings.length > 0) {
+            roomsAdvisory.hidden = false;
+            roomsAdvisory.textContent = roomVal.warnings.join(" ");
+          } else {
+            roomsAdvisory.hidden = true;
+            roomsAdvisory.textContent = "";
+          }
+        }
+        if (roomsError) {
+          if (roomVal && !roomVal.isValid && roomVal.errors && roomVal.errors.length > 0) {
+            roomsError.hidden = false;
+            roomsError.textContent = roomVal.errors.join(" ");
+          } else {
+            roomsError.hidden = true;
+            roomsError.textContent = "";
+          }
+        }
+      }
+
+      if (travellersError && total > 0) {
+        travellersError.hidden = true;
+        travellersError.textContent = "";
+      }
+
+      updateLiveBudget();
+    }
+
+    function onRoomsChange() {
+      roomsManuallyEdited = true;
+      const a = adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0;
+      const curRooms = roomsInput ? (parseInt(roomsInput.value, 10) || 0) : 1;
+
+      const roomVal = validateRoomSelection(a, curRooms);
+      if (roomsAdvisory) {
+        if (roomVal && roomVal.warnings && roomVal.warnings.length > 0) {
+          roomsAdvisory.hidden = false;
+          roomsAdvisory.textContent = roomVal.warnings.join(" ");
+        } else {
+          roomsAdvisory.hidden = true;
+          roomsAdvisory.textContent = "";
+        }
+      }
+      if (roomsError) {
+        if (roomVal && !roomVal.isValid && roomVal.errors && roomVal.errors.length > 0) {
+          roomsError.hidden = false;
+          roomsError.textContent = roomVal.errors.join(" ");
+        } else {
+          roomsError.hidden = true;
+          roomsError.textContent = "";
+        }
+      }
+
+      updateLiveBudget();
+    }
+
+    function onNightsChange() {
+      const n = nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : 0;
+      updateNightsBadge(n);
+
+      const d = durationNumber ? (parseInt(durationNumber.value, 10) || 5) : 5;
+      const travEng = getTravellerEngine();
+      if (travEng && typeof travEng.validateTripDuration === "function") {
+        const durVal = travEng.validateTripDuration(d, n);
+        if (nightsWarning) {
+          if (durVal && durVal.warnings && durVal.warnings.length > 0) {
+            nightsWarning.hidden = false;
+            nightsWarning.textContent = durVal.warnings.join(" ");
+          } else {
+            nightsWarning.hidden = true;
+            nightsWarning.textContent = "";
+          }
+        }
+        if (nightsError) {
+          if (durVal && !durVal.isValid && durVal.errors && durVal.errors.length > 0) {
+            nightsError.hidden = false;
+            nightsError.textContent = durVal.errors.join(" ");
+          } else {
+            nightsError.hidden = true;
+            nightsError.textContent = "";
+          }
+        }
+      }
+
+      updateLiveBudget();
+    }
+
+    // Nights Steppers & Input
+    if (nightsMinus && nightsNumber) {
+      nightsMinus.addEventListener("click", () => {
+        let val = parseInt(nightsNumber.value, 10);
+        if (isNaN(val)) val = 0;
+        if (val > 0) {
+          nightsNumber.value = val - 1;
+          onNightsChange();
+        }
+      });
+    }
+    if (nightsPlus && nightsNumber) {
+      nightsPlus.addEventListener("click", () => {
+        let val = parseInt(nightsNumber.value, 10);
+        if (isNaN(val)) val = 0;
+        if (val < 365) {
+          nightsNumber.value = val + 1;
+          onNightsChange();
+        }
+      });
+    }
+    if (nightsNumber) {
+      nightsNumber.addEventListener("input", onNightsChange);
+      nightsNumber.addEventListener("change", onNightsChange);
+    }
+
+    // Adults Steppers & Input
     if (adultsMinus && adultsInput) {
       adultsMinus.addEventListener("click", () => {
-        let val = parseInt(adultsInput.value, 10) || 1;
-        if (val > 1) {
+        let val = parseInt(adultsInput.value, 10);
+        if (isNaN(val)) val = 2;
+        if (val > 0) {
           adultsInput.value = val - 1;
+          onTravellersChange();
         }
       });
     }
     if (adultsPlus && adultsInput) {
       adultsPlus.addEventListener("click", () => {
-        let val = parseInt(adultsInput.value, 10) || 1;
+        let val = parseInt(adultsInput.value, 10);
+        if (isNaN(val)) val = 2;
         if (val < 10) {
           adultsInput.value = val + 1;
+          onTravellersChange();
         }
       });
     }
+    if (adultsInput) {
+      adultsInput.addEventListener("input", onTravellersChange);
+      adultsInput.addEventListener("change", onTravellersChange);
+    }
 
+    // Children Steppers & Input
     if (childrenMinus && childrenInput) {
       childrenMinus.addEventListener("click", () => {
-        let val = parseInt(childrenInput.value, 10) || 0;
+        let val = parseInt(childrenInput.value, 10);
+        if (isNaN(val)) val = 0;
         if (val > 0) {
           childrenInput.value = val - 1;
+          onTravellersChange();
         }
       });
     }
     if (childrenPlus && childrenInput) {
       childrenPlus.addEventListener("click", () => {
-        let val = parseInt(childrenInput.value, 10) || 0;
+        let val = parseInt(childrenInput.value, 10);
+        if (isNaN(val)) val = 0;
         if (val < 10) {
           childrenInput.value = val + 1;
+          onTravellersChange();
         }
       });
     }
+    if (childrenInput) {
+      childrenInput.addEventListener("input", onTravellersChange);
+      childrenInput.addEventListener("change", onTravellersChange);
+    }
 
-    // -------------------------------------------------------------------------
-    // Live Target Budget Formatter
-    // -------------------------------------------------------------------------
-    if (totalBudgetInput && budgetPreview) {
+    // Infants Steppers & Input
+    if (infantsMinus && infantsInput) {
+      infantsMinus.addEventListener("click", () => {
+        let val = parseInt(infantsInput.value, 10);
+        if (isNaN(val)) val = 0;
+        if (val > 0) {
+          infantsInput.value = val - 1;
+          onTravellersChange();
+        }
+      });
+    }
+    if (infantsPlus && infantsInput) {
+      infantsPlus.addEventListener("click", () => {
+        let val = parseInt(infantsInput.value, 10);
+        if (isNaN(val)) val = 0;
+        if (val < 10) {
+          infantsInput.value = val + 1;
+          onTravellersChange();
+        }
+      });
+    }
+    if (infantsInput) {
+      infantsInput.addEventListener("input", onTravellersChange);
+      infantsInput.addEventListener("change", onTravellersChange);
+    }
+
+    // Rooms Steppers & Input
+    if (roomsMinus && roomsInput) {
+      roomsMinus.addEventListener("click", () => {
+        let val = parseInt(roomsInput.value, 10);
+        if (isNaN(val)) val = 1;
+        if (val > 0) {
+          roomsInput.value = val - 1;
+          onRoomsChange();
+        }
+      });
+    }
+    if (roomsPlus && roomsInput) {
+      roomsPlus.addEventListener("click", () => {
+        let val = parseInt(roomsInput.value, 10);
+        if (isNaN(val)) val = 1;
+        if (val < 50) {
+          roomsInput.value = val + 1;
+          onRoomsChange();
+        }
+      });
+    }
+    if (roomsInput) {
+      roomsInput.addEventListener("input", onRoomsChange);
+      roomsInput.addEventListener("change", onRoomsChange);
+    }
+
+    // Live Target Budget Formatter & Live Variance Sync
+    if (totalBudgetInput) {
       totalBudgetInput.addEventListener("input", () => {
         const raw = parseFloat(totalBudgetInput.value);
-        if (!isNaN(raw) && raw > 0) {
-          budgetPreview.textContent = `Formatted: ₹${formatINR(raw)}`;
-        } else {
-          budgetPreview.textContent = "";
+        if (budgetPreview) {
+          if (!isNaN(raw) && raw > 0) {
+            budgetPreview.textContent = `Formatted: ₹${formatINR(raw)}`;
+          } else {
+            budgetPreview.textContent = "";
+          }
         }
+        updateLiveBudget();
       });
     }
 
-    // -------------------------------------------------------------------------
     // Destination Preview Pill & Safety Link Sync
-    // -------------------------------------------------------------------------
     function syncDestinationPreview(destKey) {
       const dest = PLANNER_DESTINATIONS[destKey];
       if (dest && destinationPreview) {
@@ -1970,7 +2659,28 @@
     if (destinationSelect) {
       destinationSelect.addEventListener("change", () => {
         syncDestinationPreview(destinationSelect.value);
+        const destError = document.querySelector("#destination-error");
+        if (destError && destinationSelect.value && PLANNER_DESTINATIONS[destinationSelect.value]) {
+          destError.hidden = true;
+          destError.textContent = "";
+        }
+        updateLiveBudget();
       });
+
+
+    // ANTI-08: Travel Month change listener
+    if (travelMonthSelect && travelSeasonBadge) {
+      travelMonthSelect.addEventListener("change", () => {
+        const m = parseInt(travelMonthSelect.value, 10) || 12;
+        const seasonMap = {
+          1: "Winter", 2: "Late Winter", 3: "Spring / Early Summer",
+          4: "Summer", 5: "Peak Summer", 6: "Monsoon Arrival",
+          7: "Monsoon", 8: "Monsoon", 9: "Post-Monsoon",
+          10: "Autumn / Festive", 11: "Early Winter", 12: "Peak Winter"
+        };
+        travelSeasonBadge.textContent = seasonMap[m] || "Winter";
+      });
+    }
     }
 
     // Quick pick pills on empty state
@@ -1980,13 +2690,320 @@
         if (destKey && destinationSelect) {
           destinationSelect.value = destKey;
           syncDestinationPreview(destKey);
+          const destError = document.querySelector("#destination-error");
+          if (destError) {
+            destError.hidden = true;
+            destError.textContent = "";
+          }
           destinationSelect.focus();
+          updateLiveBudget();
         }
       });
     });
 
     // -------------------------------------------------------------------------
-    // Form Validation
+    // V2 Itemized Expenses & Live Dynamic Budget Integration (ANTI-04)
+    // -------------------------------------------------------------------------
+    function getItemizedExpensesFromDOM(overrideRooms, overrideNights, overrideTravellers, overrideDays, overrideDest) {
+      const categories = [
+        { key: "intercityTransport", id: "intercity" },
+        { key: "accommodation", id: "accommodation" },
+        { key: "food", id: "food" },
+        { key: "localTransport", id: "local" },
+        { key: "activities", id: "activities" },
+        { key: "miscellaneous", id: "miscellaneous" }
+      ];
+
+      const expenses = {};
+      const destKey = overrideDest || (destinationSelect ? destinationSelect.value : "");
+      let destRates = null;
+      if (typeof window !== "undefined" && window.WANDERINDIA_PLANNER_RATES && destKey) {
+        destRates = window.WANDERINDIA_PLANNER_RATES.destinations[destKey] || null;
+      }
+      const itemizedUnitRates = destRates ? destRates.itemizedUnitRatesV2 : null;
+
+      const r = typeof overrideRooms === "number" ? overrideRooms : (roomsInput ? (parseInt(roomsInput.value, 10) || 1) : 1);
+      const n = typeof overrideNights === "number" ? overrideNights : (nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : 0);
+      const d = typeof overrideDays === "number" ? overrideDays : (durationNumber ? (parseInt(durationNumber.value, 10) || 5) : 5);
+
+      const tObj = overrideTravellers || {
+        adults: adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0,
+        children: childrenInput ? (parseInt(childrenInput.value, 10) || 0) : 0,
+        infants: infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0
+      };
+
+      categories.forEach(({ key, id }) => {
+        const amtEl = document.querySelector(`#expense-${id}-amount`);
+        const statusEl = document.querySelector(`#expense-${id}-status`);
+        const notesEl = document.querySelector(`#expense-${id}-notes`);
+        const sourceEl = document.querySelector(`#expense-${id}-source`);
+
+        const rawAmtStr = (amtEl && amtEl.value !== null && amtEl.value !== undefined) ? String(amtEl.value).trim() : "";
+        const rawStatus = (statusEl && statusEl.value) ? statusEl.value : "unavailable";
+        const notes = (notesEl && typeof notesEl.value === "string" && notesEl.value.trim() !== "") ? notesEl.value.trim() : null;
+        const source = (sourceEl && typeof sourceEl.value === "string" && sourceEl.value.trim() !== "") ? sourceEl.value.trim() : null;
+
+        if (rawAmtStr !== "") {
+          const parsed = parseFloat(rawAmtStr);
+          if (!isNaN(parsed) && parsed >= 0) {
+            const canonicalStatus = (rawStatus !== "unavailable") ? rawStatus : "user_entered";
+            expenses[key] = {
+              amount: parsed,
+              currency: "INR",
+              status: canonicalStatus,
+              notes: notes,
+              source: source
+            };
+            return;
+          }
+        }
+
+        // When amount input is empty, calculate accommodation and food via traveller engine
+        if (key === "accommodation") {
+          const accRate = itemizedUnitRates ? itemizedUnitRates.accommodation : null;
+          const accRes = calculateAccommodationExpense(r, n, accRate);
+          if (accRes && accRes.expense) {
+            expenses[key] = {
+              amount: accRes.expense.amount,
+              currency: "INR",
+              status: accRes.expense.status,
+              notes: notes || accRes.expense.notes,
+              source: source || accRes.expense.source
+            };
+            return;
+          }
+        }
+
+        if (key === "food") {
+          const foodRates = itemizedUnitRates ? itemizedUnitRates.food : null;
+          const foodRes = calculateFoodExpense(tObj, foodRates, d);
+          if (foodRes && foodRes.expense) {
+            expenses[key] = {
+              amount: foodRes.expense.amount,
+              currency: "INR",
+              status: foodRes.expense.status,
+              notes: notes || foodRes.expense.notes,
+              source: source || foodRes.expense.source
+            };
+            return;
+          }
+        }
+
+        expenses[key] = {
+          amount: null,
+          currency: "INR",
+          status: "unavailable",
+          notes: notes,
+          source: source
+        };
+      });
+
+      return expenses;
+    }
+
+    function updateLiveBudget() {
+      const a = adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0;
+      const c = childrenInput ? (parseInt(childrenInput.value, 10) || 0) : 0;
+      const inf = infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0;
+      const travellers = { adults: a, children: c, infants: inf };
+
+      const nights = nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : 0;
+      const rooms = roomsInput ? (parseInt(roomsInput.value, 10) || 1) : 1;
+      const days = durationNumber ? (parseInt(durationNumber.value, 10) || 5) : 5;
+      const destKey = destinationSelect ? destinationSelect.value : "";
+
+      const expenses = getItemizedExpensesFromDOM(rooms, nights, travellers, days, destKey);
+
+      function syncTargetBudgetVariance(effectiveTotal, isCompleteBudget, availableCount) {
+        const rawUserBudget = totalBudgetInput ? parseFloat(totalBudgetInput.value) : NaN;
+        if (summaryTargetVarianceRow && summaryVarianceVal) {
+          if (!isNaN(rawUserBudget) && rawUserBudget > 0) {
+            summaryTargetVarianceRow.hidden = false;
+            if (effectiveTotal <= rawUserBudget) {
+              const diff = rawUserBudget - effectiveTotal;
+              summaryVarianceVal.innerHTML = `<span class="variance-pill-within">✓ ₹${formatINR(diff)} under target</span>`;
+            } else {
+              const diff = effectiveTotal - rawUserBudget;
+              summaryVarianceVal.innerHTML = `<span class="variance-pill-exceeds">⚠ ₹${formatINR(diff)} over target</span>`;
+            }
+          } else {
+            summaryTargetVarianceRow.hidden = true;
+            summaryVarianceVal.textContent = "—";
+          }
+        }
+
+        if (outputContainer && !outputContainer.hidden && comparisonStatus && comparisonDetail) {
+          if (!isNaN(rawUserBudget) && rawUserBudget > 0) {
+            if (effectiveTotal <= rawUserBudget) {
+              const diff = rawUserBudget - effectiveTotal;
+              comparisonStatus.innerHTML = '<span class="status-pill status-within">✓ Within Budget</span>';
+              comparisonDetail.textContent = `Known total ₹${formatINR(effectiveTotal)} is ₹${formatINR(diff)} below your target budget of ₹${formatINR(rawUserBudget)}.${!isCompleteBudget ? ' (Note: Budget is incomplete; some expenses are unavailable).' : ''}`;
+            } else {
+              const diff = effectiveTotal - rawUserBudget;
+              comparisonStatus.innerHTML = '<span class="status-pill status-exceeds">⚠ Exceeds Budget</span>';
+              comparisonDetail.textContent = `Known total ₹${formatINR(effectiveTotal)} exceeds your target budget by ₹${formatINR(diff)}.`;
+            }
+          } else {
+            comparisonStatus.innerHTML = `<span class="status-pill ${isCompleteBudget ? 'status-within' : 'status-neutral'}">${isCompleteBudget ? 'Complete Estimate' : 'Incomplete Estimate'}</span>`;
+            comparisonDetail.textContent = isCompleteBudget
+              ? "All 6 itemized categories calculated."
+              : `Budget is incomplete (${availableCount}/6 categories). Enter target budget to check fit.`;
+          }
+        }
+      }
+
+      const contStr = (contingencyInput && contingencyInput.value !== null && contingencyInput.value !== undefined)
+        ? String(contingencyInput.value).trim()
+        : "";
+      const contVal = contStr !== "" ? parseFloat(contStr) : null;
+
+      if (contVal === null || isNaN(contVal) || contVal < 0 || contVal > 100) {
+        let knownSubtotal = 0;
+        let availCount = 0;
+        Object.keys(expenses).forEach(k => {
+          const item = expenses[k];
+          if (item && item.amount !== null && typeof item.amount === "number" && item.status !== "unavailable") {
+            knownSubtotal += item.amount;
+            availCount++;
+          }
+        });
+
+        if (summaryKnownSubtotal) summaryKnownSubtotal.textContent = `₹${formatINR(knownSubtotal)}`;
+        if (summaryContingencyPct) summaryContingencyPct.textContent = "—";
+        if (summaryContingencyAmount) summaryContingencyAmount.textContent = "—";
+        if (summaryKnownTotal) summaryKnownTotal.textContent = `₹${formatINR(knownSubtotal)}*`;
+        if (budgetCompletenessBadge) {
+          budgetCompletenessBadge.className = "badge-pill badge-incomplete";
+          budgetCompletenessBadge.textContent = `Incomplete Budget (${availCount}/6)`;
+        }
+        if (budgetCompletenessNotice) {
+          budgetCompletenessNotice.className = "budget-notice-incomplete";
+          budgetCompletenessNotice.textContent = "Please enter an explicit contingency percentage (0–100%) to calculate your budget summary.";
+        }
+
+        syncTargetBudgetVariance(knownSubtotal, false, availCount);
+
+        return {
+          success: false,
+          reason: "missing_contingency",
+          knownSubtotal: knownSubtotal,
+          availableCategoryCount: availCount
+        };
+      }
+
+      const budgetRes = calculateItemizedBudget({
+        expenses: expenses,
+        contingencyPercentage: contVal,
+        travellers: travellers
+      });
+
+      if (budgetRes && budgetRes.success) {
+        const s = budgetRes.data.summary;
+        if (summaryKnownSubtotal) summaryKnownSubtotal.textContent = `₹${formatINR(s.knownSubtotal)}`;
+        if (summaryContingencyPct) summaryContingencyPct.textContent = String(s.contingencyPercentage);
+        if (summaryContingencyAmount) summaryContingencyAmount.textContent = `+₹${formatINR(s.contingencyAmount)}`;
+        if (summaryKnownTotal) summaryKnownTotal.textContent = `₹${formatINR(s.knownTotal)}`;
+
+        if (budgetCompletenessBadge) {
+          if (budgetRes.data.isComplete) {
+            budgetCompletenessBadge.className = "badge-pill badge-complete";
+            budgetCompletenessBadge.textContent = "Complete Budget (6/6)";
+          } else {
+            budgetCompletenessBadge.className = "badge-pill badge-incomplete";
+            budgetCompletenessBadge.textContent = `Incomplete Budget (${s.availableCategoryCount}/6)`;
+          }
+        }
+
+        if (budgetCompletenessNotice) {
+          if (budgetRes.data.isComplete) {
+            budgetCompletenessNotice.className = "budget-notice-complete";
+            budgetCompletenessNotice.textContent = "All six expense categories are verified and included in the total.";
+          } else {
+            budgetCompletenessNotice.className = "budget-notice-incomplete";
+            budgetCompletenessNotice.textContent = budgetRes.data.completenessNotice;
+          }
+        }
+
+        syncTargetBudgetVariance(s.knownTotal, budgetRes.data.isComplete, s.availableCategoryCount);
+      }
+
+      return budgetRes;
+    }
+
+    // Expense Input Listeners
+    const expensePrefixes = ["intercity", "accommodation", "food", "local", "activities", "miscellaneous"];
+    expensePrefixes.forEach(prefix => {
+      const amtEl = document.querySelector(`#expense-${prefix}-amount`);
+      const statusEl = document.querySelector(`#expense-${prefix}-status`);
+      const notesEl = document.querySelector(`#expense-${prefix}-notes`);
+      const sourceEl = document.querySelector(`#expense-${prefix}-source`);
+
+      if (amtEl) {
+        amtEl.addEventListener("input", () => {
+          const raw = String(amtEl.value).trim();
+          if (raw !== "" && !isNaN(parseFloat(raw))) {
+            if (statusEl && statusEl.value === "unavailable") {
+              statusEl.value = "user_entered";
+            }
+          } else if (raw === "" && statusEl && statusEl.value === "user_entered") {
+            statusEl.value = "unavailable";
+          }
+          updateLiveBudget();
+        });
+      }
+
+      if (statusEl) {
+        statusEl.addEventListener("change", () => {
+          if (statusEl.value === "unavailable" && amtEl) {
+            amtEl.value = "";
+          }
+          updateLiveBudget();
+        });
+      }
+
+      if (notesEl) {
+        notesEl.addEventListener("input", updateLiveBudget);
+      }
+      if (sourceEl) {
+        sourceEl.addEventListener("input", updateLiveBudget);
+      }
+    });
+
+    // Contingency Percentage Listeners
+    if (contingencyInput) {
+      contingencyInput.addEventListener("input", () => {
+        const raw = (contingencyInput.value !== null && contingencyInput.value !== undefined)
+          ? String(contingencyInput.value).trim()
+          : "";
+        const val = raw !== "" ? parseFloat(raw) : null;
+        if (val !== null && !isNaN(val) && val >= 0 && val <= 100) {
+          if (contingencyError) {
+            contingencyError.hidden = true;
+            contingencyError.textContent = "";
+          }
+        }
+        updateLiveBudget();
+      });
+
+      contingencyInput.addEventListener("blur", () => {
+        const raw = (contingencyInput.value !== null && contingencyInput.value !== undefined)
+          ? String(contingencyInput.value).trim()
+          : "";
+        const val = raw !== "" ? parseFloat(raw) : null;
+        if (raw !== "" && (val === null || isNaN(val) || val < 0 || val > 100)) {
+          if (contingencyError) {
+            contingencyError.hidden = false;
+            contingencyError.textContent = "Contingency cushion percentage must be between 0 and 100%.";
+          }
+        } else if (contingencyError) {
+          contingencyError.hidden = true;
+          contingencyError.textContent = "";
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Form Validation (ANTI-04: Zero Total Travellers & Contingency Guards)
     // -------------------------------------------------------------------------
     function validateForm() {
       let isValid = true;
@@ -2007,7 +3024,7 @@
 
       // Destination
       const destVal = destinationSelect ? destinationSelect.value : "";
-      const destError = document.querySelector("#error-destination");
+      const destError = document.querySelector("#destination-error");
       if (!destVal || !PLANNER_DESTINATIONS[destVal]) {
         if (destError) {
           destError.hidden = false;
@@ -2033,44 +3050,388 @@
         durError.textContent = "";
       }
 
-      // Travellers
-      const numAdults = parseInt(adultsInput.value, 10);
-      const numChildren = parseInt(childrenInput.value, 10);
+      // Travellers Validation (Zero total travellers blocked)
+      const numAdults = adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0;
+      const numChildren = childrenInput ? (parseInt(childrenInput.value, 10) || 0) : 0;
+      const numInfants = infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0;
       const travError = document.querySelector("#travellers-error");
-      if (isNaN(numAdults) || numAdults < 1 || numAdults > 10) {
-        if (travError) {
-          travError.hidden = false;
-          travError.textContent = "Number of adults must be between 1 and 10.";
+
+      const travEng = getTravellerEngine();
+      if (travEng && typeof travEng.validateTripGeneration === "function") {
+        const genVal = travEng.validateTripGeneration({
+          adults: numAdults,
+          children: numChildren,
+          infants: numInfants,
+          tripDays: durVal,
+          accommodationNights: nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : 0
+        });
+        if (!genVal.isValid) {
+          if (travError) {
+            travError.hidden = false;
+            travError.textContent = genVal.errors.join(" ");
+          }
+          isValid = false;
+        } else if (travError) {
+          travError.hidden = true;
+          travError.textContent = "";
         }
-        isValid = false;
-      } else if (isNaN(numChildren) || numChildren < 0 || numChildren > 10) {
-        if (travError) {
-          travError.hidden = false;
-          travError.textContent = "Number of children must be between 0 and 10.";
+      } else {
+        const total = numAdults + numChildren + numInfants;
+        if (total === 0) {
+          if (travError) {
+            travError.hidden = false;
+            travError.textContent = "Cannot generate trip: Total traveller count must be at least 1 (received 0 travellers).";
+          }
+          isValid = false;
+        } else if (travError) {
+          travError.hidden = true;
+          travError.textContent = "";
         }
-        isValid = false;
-      } else if (travError) {
-        travError.hidden = true;
-        travError.textContent = "";
+      }
+
+      // Contingency Percentage Validation (0–100% if entered; empty/null is permitted)
+      const contStr = (contingencyInput && contingencyInput.value !== null && contingencyInput.value !== undefined)
+        ? String(contingencyInput.value).trim()
+        : "";
+      const contError = document.querySelector("#contingency-error");
+      if (contStr !== "") {
+        const contVal = parseFloat(contStr);
+        if (isNaN(contVal) || contVal < 0 || contVal > 100) {
+          if (contError) {
+            contError.hidden = false;
+            contError.textContent = "Contingency cushion percentage must be between 0 and 100%.";
+          }
+          isValid = false;
+        } else if (contError) {
+          contError.hidden = true;
+          contError.textContent = "";
+        }
+      } else if (contError) {
+        contError.hidden = true;
+        contError.textContent = "";
       }
 
       return isValid;
     }
 
     // -------------------------------------------------------------------------
-    // Render Itinerary & Budget into Output
+    // Render Itinerary & Budget into Output (ANTI-04: Itemized Engine Integration)
     // -------------------------------------------------------------------------
+    
+    // -------------------------------------------------------------------------
+    // ANTI-08: Render Smart Destination Outfit & Style Guide
+    // -------------------------------------------------------------------------
+    function renderOutfitGuide(outfitData, dayOutfits, meta) {
+      if (!outfitSection) return;
+      const d = outfitData;
+
+      // 1. Climate Card
+      if (outfitClimateCard) {
+        outfitClimateCard.innerHTML = `
+          <div class="climate-header">
+            <div class="climate-title-wrap">
+              <span class="climate-season-tag">${escapeHTML(d.month.seasonLabel)}</span>
+              <strong>${escapeHTML(d.month.name)} Climate Normals &bull; ${escapeHTML(d.destination.name)}</strong>
+            </div>
+            <span class="field-hint" style="margin:0;">IMD 1991–2020 Normals</span>
+          </div>
+
+          <div class="climate-metrics-grid">
+            <div class="climate-metric-box">
+              <span class="climate-metric-label">🌡️ Temperature</span>
+              <span class="climate-metric-val">${escapeHTML(d.climate.tempRangeStr)}</span>
+            </div>
+            <div class="climate-metric-box">
+              <span class="climate-metric-label">🌧️ Rainfall</span>
+              <span class="climate-metric-val">${escapeHTML(d.climate.rainfallStr)}</span>
+            </div>
+            <div class="climate-metric-box">
+              <span class="climate-metric-label">💧 Humidity</span>
+              <span class="climate-metric-val">${escapeHTML(d.climate.humidityStr)}</span>
+            </div>
+            <div class="climate-metric-box">
+              <span class="climate-metric-label">⛅ Sky &amp; Breeze</span>
+              <span class="climate-metric-val" style="font-size: 0.88rem; font-weight: 600;">${escapeHTML(d.climate.condition)}</span>
+            </div>
+          </div>
+
+          ${d.climate.advisories && d.climate.advisories.length > 0 ? `
+            <div class="climate-advisories-wrap">
+              ${d.climate.advisories.map(adv => `
+                <div class="climate-advisory-pill ${d.climate.isSevere ? 'advisory-severe' : 'advisory-normal'}">
+                  <span aria-hidden="true">${d.climate.isSevere ? '⚠️' : 'ℹ️'}</span>
+                  <span><strong>Advisory:</strong> ${escapeHTML(adv)}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        `;
+      }
+
+      // 2. Cultural & Temple Attire Advisory Banner
+      if (outfitAdvisoryBanner) {
+        outfitAdvisoryBanner.innerHTML = `
+          <div class="advisory-banner-header">
+            <span aria-hidden="true" style="font-size: 1.25rem;">🏛️</span>
+            <h4>Official Cultural &amp; Temple Attire Guidelines</h4>
+            ${d.attireRules.hasStrictCode ? `<span class="strict-code-badge">Strict Code Enforced</span>` : ""}
+          </div>
+          <ul class="advisory-rules-list">
+            ${d.attireRules.raw.map(rule => `<li>${escapeHTML(rule)}</li>`).join("")}
+          </ul>
+        `;
+      }
+
+      // 3. Lookbook Grid
+      if (lookbookGrid) {
+        if (d.curatedImages && d.curatedImages.length > 0) {
+          lookbookGrid.innerHTML = d.curatedImages.map(img => `
+            <article class="lookbook-card">
+              <div class="lookbook-img-wrap">
+                <img
+                  src="${escapeHTML(img.imageUrl)}"
+                  alt="${escapeHTML(img.title)}"
+                  class="lookbook-img"
+                  loading="lazy"
+                  crossorigin="anonymous"
+                  onerror="this.onerror=null; this.src='assets/images/kashmir.jpg';"
+                >
+                <span class="lookbook-persona-badge">${escapeHTML(img.stylePersona || 'Style Inspiration')}</span>
+              </div>
+              <div class="lookbook-info">
+                <h5 class="lookbook-card-title">${escapeHTML(img.title)}</h5>
+                <div class="lookbook-attribution">
+                  <span>Photo by <strong>${escapeHTML(img.creator)}</strong></span>
+                  <a href="${escapeHTML(img.sourceWebpage)}" target="_blank" rel="noopener noreferrer">${escapeHTML(img.licenseName)}</a>
+                </div>
+              </div>
+            </article>
+          `).join("");
+        } else {
+          lookbookGrid.innerHTML = `<p class="field-hint">Editorial reference imagery curated for regional climates.</p>`;
+        }
+      }
+
+      // 4. Personas: Couples & Families
+      if (outfitPersonasGrid) {
+        const swatchesHtml = (d.coupleStyling && d.coupleStyling.swatches)
+          ? d.coupleStyling.swatches.map(s => `
+              <span class="palette-swatch" style="background:${escapeHTML(s.hex)}; color:${s.textDark ? '#1a1a1a' : '#ffffff'};">
+                ${escapeHTML(s.name)}
+              </span>
+            `).join("")
+          : "";
+
+        outfitPersonasGrid.innerHTML = `
+          <div class="persona-card">
+            <div class="persona-card-header">
+              <span aria-hidden="true" style="font-size: 1.2rem;">👫</span>
+              <h4>Couple Styling &amp; Harmonious Palette</h4>
+            </div>
+            <div class="persona-text-block">
+              <strong>${escapeHTML(d.coupleStyling.palette)}</strong>
+              <div class="palette-swatches-wrap">${swatchesHtml}</div>
+              <p style="margin: 0.35rem 0 0.2rem 0;"><strong>☀️ Daytime:</strong> ${escapeHTML(d.coupleStyling.dayWear)}</p>
+              <p style="margin: 0 0 0.4rem 0;"><strong>🌙 Evening:</strong> ${escapeHTML(d.coupleStyling.eveningWear)}</p>
+            </div>
+            <div class="persona-tip-box">
+              <strong>Styling Rule:</strong> ${escapeHTML(d.coupleStyling.tip)}
+            </div>
+          </div>
+
+          <div class="persona-card">
+            <div class="persona-card-header">
+              <span aria-hidden="true" style="font-size: 1.2rem;">👨‍👩‍👧‍👦</span>
+              <h4>Family &amp; Children Practicality</h4>
+            </div>
+            <div class="persona-text-block">
+              <p style="margin: 0 0 0.4rem 0;"><strong>Adults:</strong> ${escapeHTML(d.familyStyling.adults)}</p>
+              <p style="margin: 0 0 0.4rem 0;"><strong>Kids:</strong> ${escapeHTML(d.familyStyling.kids)}</p>
+              <p style="margin: 0 0 0.4rem 0;"><strong>Infants:</strong> ${escapeHTML(d.familyStyling.infants)}</p>
+            </div>
+            <div class="persona-tip-box">
+              <strong>Family Tip:</strong> Pack spare changes in separate zip-lock pouches to handle sudden humidity changes or temple washing rituals.
+            </div>
+          </div>
+        `;
+      }
+
+      // 5. Day-Wise Outfits
+      if (dayOutfitsContainer) {
+        const days = Array.isArray(dayOutfits) ? dayOutfits : [];
+        dayOutfitsContainer.innerHTML = days.map(day => `
+          <div class="day-outfit-card">
+            <div class="day-outfit-card-head">
+              <h5 class="day-outfit-title">${escapeHTML(day.dayTitle)}</h5>
+              <div class="day-outfit-badges">
+                ${day.specialFlags.map(f => {
+                  let cls = "day-flag-pill";
+                  if (f.includes("Temple") || f.includes("Sacred")) cls += " day-flag-spiritual";
+                  else if (f.includes("Trail") || f.includes("Adventure")) cls += " day-flag-adventure";
+                  else if (f.includes("Water") || f.includes("Coastal")) cls += " day-flag-water";
+                  return `<span class="${cls}">${escapeHTML(f)}</span>`;
+                }).join("")}
+              </div>
+            </div>
+            <div class="day-outfit-body">
+              <div class="outfit-block">
+                <h5>☀️ Daytime Excursions</h5>
+                <p><strong>Top:</strong> ${escapeHTML(day.daytimeAttire.upper)}</p>
+                <p><strong>Bottom:</strong> ${escapeHTML(day.daytimeAttire.lower)}</p>
+                <p><strong>Footwear:</strong> ${escapeHTML(day.daytimeAttire.footwear)}</p>
+              </div>
+              <div class="outfit-block">
+                <h5>🌙 Evening &amp; Sunset Transition</h5>
+                <p>${escapeHTML(day.eveningAttire)}</p>
+              </div>
+              <div class="outfit-why-note">
+                <strong>Why this outfit:</strong> ${escapeHTML(day.reasoning)}
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // 6. Packing Checklist (Interactive Editable & Weight-Aware)
+      if (packingGrid) {
+        if (typeof window.WANDERINDIA_OUTFIT_ENGINE.mountInteractivePackingChecklist === "function") {
+          const destKey = d.destination.id;
+          const monthNum = d.month.monthNumber || 12;
+          const tGroup = {
+            adults: meta && meta.adults !== undefined ? meta.adults : 2,
+            children: meta && meta.children !== undefined ? meta.children : 0,
+            infants: meta && meta.infants !== undefined ? meta.infants : 0
+          };
+          const currentKey = window.WANDERINDIA_OUTFIT_ENGINE.getPackingTripKey(destKey, monthNum, tGroup);
+          let overrideItems = null;
+          if (restoredSavedPackingState && restoredSavedPackingState.tripKey === currentKey && Array.isArray(restoredSavedPackingState.items)) {
+            overrideItems = restoredSavedPackingState.items;
+            restoredSavedPackingState = null;
+          }
+          activePlannerPackingCtrl = window.WANDERINDIA_OUTFIT_ENGINE.mountInteractivePackingChecklist({
+            toolbarEl: plannerPackingToolbar,
+            gridEl: packingGrid,
+            destKey: destKey,
+            monthNumber: monthNum,
+            travellerGroup: tGroup,
+            tripKey: currentKey,
+            idPrefix: "planner-pack-",
+            initialItemsOverride: overrideItems
+          });
+        } else {
+          const p = d.packingChecklist;
+          packingGrid.innerHTML = `
+            <div class="packing-category-col">
+              <h5>👕 Clothing (${p.clothing.length})</h5>
+              <ul class="packing-items-list">
+                ${p.clothing.map((c, idx) => `
+                  <li>
+                    <label class="packing-item-label">
+                      <input type="checkbox" id="pack-c-${idx}">
+                      <span>${escapeHTML(c)}</span>
+                    </label>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+            <div class="packing-category-col">
+              <h5>👟 Footwear (${p.footwear.length})</h5>
+              <ul class="packing-items-list">
+                ${p.footwear.map((f, idx) => `
+                  <li>
+                    <label class="packing-item-label">
+                      <input type="checkbox" id="pack-f-${idx}">
+                      <span>${escapeHTML(f)}</span>
+                    </label>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+            <div class="packing-category-col">
+              <h5>🎒 Weather Gear &amp; Tech</h5>
+              <ul class="packing-items-list">
+                ${p.weatherGear.map((w, idx) => `
+                  <li>
+                    <label class="packing-item-label">
+                      <input type="checkbox" id="pack-w-${idx}">
+                      <span>${escapeHTML(w)}</span>
+                    </label>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+            <div class="packing-category-col">
+              <h5>🧴 Toiletries &amp; Care</h5>
+              <ul class="packing-items-list">
+                ${p.toiletries.map((t, idx) => `
+                  <li>
+                    <label class="packing-item-label">
+                      <input type="checkbox" id="pack-t-${idx}">
+                      <span>${escapeHTML(t)}</span>
+                    </label>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+          `;
+        }
+      }
+
+      // 7. Wire Print Button
+      if (btnPrintOutfitGuide && printContainer) {
+        btnPrintOutfitGuide.onclick = function() {
+          const printMeta = Object.assign({}, meta || {}, {
+            packingItems: activePlannerPackingCtrl ? activePlannerPackingCtrl.getItems() : null
+          });
+          const guideHtml = window.WANDERINDIA_OUTFIT_ENGINE.generatePrintableGuideHTML(d, dayOutfits, printMeta);
+          printContainer.innerHTML = guideHtml;
+          window.print();
+        };
+      }
+
+      // 8. Wire Open Standalone Outfit Guide Button
+      const btnOpenStandaloneOutfit = document.getElementById("btn-open-standalone-outfit");
+      if (btnOpenStandaloneOutfit) {
+        const destParam = encodeURIComponent(d.destination.id || "");
+        const monthParam = d.month.monthNumber || 12;
+        const adultsParam = meta && meta.adults !== undefined ? meta.adults : 2;
+        const childrenParam = meta && meta.children !== undefined ? meta.children : 0;
+        const infantsParam = meta && meta.infants !== undefined ? meta.infants : 0;
+        btnOpenStandaloneOutfit.href = `outfit.html?destination=${destParam}&month=${monthParam}&adults=${adultsParam}&children=${childrenParam}&infants=${infantsParam}`;
+      }
+    }
+
     function renderPlan(destKey, days, depCity, adults, children, budget, interests, style, seed) {
       const dest = PLANNER_DESTINATIONS[destKey];
       if (!dest) return;
 
+      const numAdults = typeof adults === "number" ? adults : (parseInt(adults, 10) || 0);
+      const numChildren = typeof children === "number" ? children : (parseInt(children, 10) || 0);
+      const numInfants = infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0;
+      const nights = nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : Math.max(0, days - 1);
+      const rooms = roomsInput ? (parseInt(roomsInput.value, 10) || 1) : 1;
+
       const itineraryData = generateItinerary(destKey, days, interests, style, seed);
-      const budgetData = calculateBudget(destKey, days, adults, children, style, budget);
+      if (!itineraryData) return;
 
-      if (!itineraryData || !budgetData) return;
-
-      // 1. Render Banner
+      // 1. Render Banner (with offline/network fallback resilience - AUD-RESIL-01)
       if (bannerImg) {
+        bannerImg.onerror = function() {
+          this.onerror = null;
+          const localMap = {
+            manali: "assets/images/manali.jpg",
+            kashmir: "assets/images/kashmir.jpg",
+            varanasi: "assets/images/varanashi.jpg",
+            darjeeling: "assets/images/Darjeeling.jpg",
+            gangtok: "assets/images/Gangtok.jpg",
+            mumbai: "assets/images/mumbai.jpg",
+            bhopal: "assets/images/Bhopal.jpg",
+            chandigarh: "assets/images/chandigarh.jpg",
+            delhi: "assets/images/delhi.jpg",
+            dehradun: "assets/images/Dehradun.jpg"
+          };
+          this.src = localMap[destKey] || "assets/images/kashmir.jpg";
+        };
         bannerImg.src = dest.heroImage;
         bannerImg.alt = `${dest.name} travel planning panorama`;
       }
@@ -2080,10 +3441,13 @@
       if (bannerTagline) bannerTagline.textContent = dest.tagline;
 
       if (bannerParamsSummary) {
+        const adultsStr = `${numAdults} Adult${numAdults === 1 ? "" : "s"}`;
+        const childrenStr = numChildren > 0 ? `, ${numChildren} Child${numChildren === 1 ? "" : "ren"}` : "";
+        const infantsStr = numInfants > 0 ? `, ${numInfants} Infant${numInfants === 1 ? "" : "s"}` : "";
         bannerParamsSummary.innerHTML = `
           <span class="summary-chip"><span aria-hidden="true">🛫</span> From: <strong>${escapeHTML(depCity)}</strong></span>
-          <span class="summary-chip"><span aria-hidden="true">⏱️</span> <strong>${days} Days</strong></span>
-          <span class="summary-chip"><span aria-hidden="true">👥</span> <strong>${adults} Adult${adults > 1 ? "s" : ""}${children > 0 ? `, ${children} Child${children > 1 ? "ren" : ""}` : ""}</strong></span>
+          <span class="summary-chip"><span aria-hidden="true">⏱️</span> <strong>${days} Days / ${nights} Nights</strong></span>
+          <span class="summary-chip"><span aria-hidden="true">👥</span> <strong>${adultsStr}${childrenStr}${infantsStr}</strong></span>
           <span class="summary-chip"><span aria-hidden="true">⭐</span> Style: <strong style="text-transform: capitalize;">${escapeHTML(style)}</strong></span>
         `;
       }
@@ -2096,32 +3460,275 @@
         safetyCalloutMsg.textContent = `Review official 24/7 helplines, government apex hospitals, and verified travel safety advisories for ${dest.name} in the Travel Safety Center.`;
       }
 
-      // 3. Render Budget Metrics
-      if (costTotalDisplay) costTotalDisplay.textContent = `₹${formatINR(budgetData.totalCost)}`;
-      if (costPerTravellerDisplay) costPerTravellerDisplay.textContent = `₹${formatINR(budgetData.perPersonCost)}`;
+      // 3. Render Itemized Budget via V2 Budget Engine
+      const budgetEngine = getBudgetEngine();
+      const contStr = (contingencyInput && contingencyInput.value !== null && contingencyInput.value !== undefined)
+        ? String(contingencyInput.value).trim()
+        : "";
+      const contVal = contStr !== "" ? parseFloat(contStr) : null;
+      const validCont = (contVal !== null && !isNaN(contVal) && contVal >= 0 && contVal <= 100) ? contVal : null;
 
-      if (comparisonStatus) {
-        comparisonStatus.innerHTML = `
-          <span class="status-pill ${budgetData.comparison.badgeClass}">${budgetData.comparison.badgeText}</span>
-        `;
-      }
-      if (comparisonDetail) {
-        comparisonDetail.textContent = budgetData.comparison.detailText;
+      const expenses = getItemizedExpensesFromDOM(rooms, nights, { adults: numAdults, children: numChildren, infants: numInfants }, days, destKey);
+
+      let budgetResult = null;
+      if (budgetEngine && typeof budgetEngine.calculateItemizedBudget === "function" && validCont !== null) {
+        budgetResult = budgetEngine.calculateItemizedBudget({
+          expenses: expenses,
+          contingencyPercentage: validCont,
+          travellers: { adults: numAdults, children: numChildren, infants: numInfants }
+        });
       }
 
-      // 4. Render Budget Table
-      if (budgetTableBody) {
-        budgetTableBody.innerHTML = budgetData.categories.map(cat => `
-          <tr>
-            <th scope="row">
-              <span class="color-dot" style="background: ${cat.color};" aria-hidden="true"></span>
-              <strong>${escapeHTML(cat.name)}</strong>
-            </th>
-            <td>${escapeHTML(cat.share)}</td>
-            <td class="cost-col">₹${formatINR(cat.cost)}</td>
-            <td>${escapeHTML(cat.covers)}</td>
-          </tr>
-        `).join("");
+      if (budgetResult && budgetResult.success) {
+        const s = budgetResult.data.summary;
+        const isComplete = budgetResult.data.isComplete;
+
+        if (costTotalDisplay) {
+          costTotalDisplay.textContent = `₹${formatINR(s.knownTotal)}${isComplete ? "" : "*"}`;
+        }
+        if (costTotalNote) {
+          costTotalNote.textContent = isComplete
+            ? "Complete verified total across all 6 categories"
+            : `Known total (${s.availableCategoryCount}/6 categories available - Incomplete)`;
+        }
+
+        if (costPerTravellerDisplay) {
+          costPerTravellerDisplay.textContent = s.groupAveragePerTraveller !== null
+            ? `₹${formatINR(s.groupAveragePerTraveller)}`
+            : "—";
+        }
+        if (costPerTravellerNote) {
+          costPerTravellerNote.textContent = `Average per traveller (${s.totalTravellers} total traveller${s.totalTravellers === 1 ? "" : "s"})`;
+        }
+
+        // Target budget comparison
+        const parsedUserBudget = parseFloat(budget);
+        if (comparisonStatus && comparisonDetail) {
+          if (!isNaN(parsedUserBudget) && parsedUserBudget > 0) {
+            if (s.knownTotal <= parsedUserBudget) {
+              const diff = parsedUserBudget - s.knownTotal;
+              comparisonStatus.innerHTML = '<span class="status-pill status-within">✓ Within Budget</span>';
+              comparisonDetail.textContent = `Known total ₹${formatINR(s.knownTotal)} is ₹${formatINR(diff)} below your target budget of ₹${formatINR(parsedUserBudget)}.${!isComplete ? ' (Note: Budget is incomplete; some expenses are unavailable).' : ''}`;
+            } else {
+              const diff = s.knownTotal - parsedUserBudget;
+              comparisonStatus.innerHTML = '<span class="status-pill status-exceeds">⚠ Exceeds Budget</span>';
+              comparisonDetail.textContent = `Known total ₹${formatINR(s.knownTotal)} exceeds your target budget by ₹${formatINR(diff)}.`;
+            }
+          } else {
+            comparisonStatus.innerHTML = `<span class="status-pill ${isComplete ? 'status-within' : 'status-neutral'}">${isComplete ? 'Complete Estimate' : 'Incomplete Estimate'}</span>`;
+            comparisonDetail.textContent = isComplete
+              ? "All 6 itemized categories calculated."
+              : `Budget is incomplete (${s.availableCategoryCount}/6 categories). Enter target budget to check fit.`;
+          }
+        }
+
+        // 4. Render Budget Table
+        if (budgetTableBody) {
+          const rows = Object.keys(budgetResult.data.breakdown).map(k => {
+            const item = budgetResult.data.breakdown[k];
+            const statusBadge = `<span class="badge-status badge-status-${item.status}">${item.status}</span>`;
+            const costHtml = item.isAvailable ? `₹${formatINR(item.amount)}` : '<span class="status-unavailable-tag">Unavailable</span>';
+            const pct = (item.isAvailable && s.knownTotal > 0)
+              ? `${Math.round((item.amount / s.knownTotal) * 100)}%`
+              : "—";
+            const noteText = item.notes || (item.isAvailable ? "Calculated expense." : "Rate unavailable.");
+            return `
+              <tr>
+                <th scope="row">
+                  <strong>${escapeHTML(item.label)}</strong> ${statusBadge}
+                </th>
+                <td>${pct}</td>
+                <td class="cost-col">${costHtml}</td>
+                <td>${escapeHTML(noteText)}</td>
+              </tr>
+            `;
+          }).join("");
+
+          const contingencyPct = `${s.contingencyPercentage}%`;
+          const contShare = s.knownTotal > 0 ? `${Math.round((s.contingencyAmount / s.knownTotal) * 100)}%` : "—";
+          const contingencyRow = `
+            <tr class="table-subtotal-row">
+              <th scope="row"><strong>Contingency Buffer (${contingencyPct})</strong></th>
+              <td>${contShare}</td>
+              <td class="cost-col">+₹${formatINR(s.contingencyAmount)}</td>
+              <td>Explicit cushion applied to known available expenses.</td>
+            </tr>
+          `;
+
+          const totalRow = `
+            <tr class="table-total-row">
+              <th scope="row">
+                <strong>Known Total Cost</strong>
+                <span class="badge-pill ${isComplete ? 'badge-complete' : 'badge-incomplete'}">${isComplete ? 'Complete' : 'Incomplete'}</span>
+              </th>
+              <td>100%</td>
+              <td class="cost-col"><strong>₹${formatINR(s.knownTotal)}</strong></td>
+              <td>${isComplete ? 'Complete total across all 6 categories.' : 'Reflects available expenses only; unavailable categories excluded.'}</td>
+            </tr>
+          `;
+
+          budgetTableBody.innerHTML = rows + contingencyRow + totalRow;
+        }
+
+        // Dynamic Category Allocations Progress Bar (Module D.4.2)
+        if (breakdownBarsVisual) {
+          const breakdown = budgetResult.data.breakdown;
+          const knownTotal = s.knownTotal;
+          if (knownTotal > 0) {
+            let barsHtml = "";
+            Object.keys(breakdown).forEach(k => {
+              const item = breakdown[k];
+              if (item.isAvailable && item.amount > 0) {
+                const pct = (item.amount / knownTotal) * 100;
+                barsHtml += `<div class="bar-segment bar-${k}" style="width: ${pct.toFixed(2)}%;" title="${escapeHTML(item.label)}: ₹${formatINR(item.amount)} (${Math.round(pct)}%)" aria-label="${escapeHTML(item.label)}: ₹${formatINR(item.amount)} (${Math.round(pct)}%)"></div>`;
+              }
+            });
+            if (s.contingencyAmount > 0) {
+              const contPct = (s.contingencyAmount / knownTotal) * 100;
+              barsHtml += `<div class="bar-segment bar-contingency" style="width: ${contPct.toFixed(2)}%;" title="Contingency Cushion (${s.contingencyPercentage}%): ₹${formatINR(s.contingencyAmount)} (${Math.round(contPct)}%)" aria-label="Contingency Cushion: ₹${formatINR(s.contingencyAmount)} (${Math.round(contPct)}%)"></div>`;
+            }
+            breakdownBarsVisual.innerHTML = barsHtml || '<div class="bar-segment bar-empty" style="width: 100%;" title="No positive expenses to allocate"></div>';
+          } else {
+            breakdownBarsVisual.innerHTML = '<div class="bar-segment bar-empty" style="width: 100%;" title="Total budget is ₹0"></div>';
+          }
+        }
+      } else if (budgetEngine) {
+        let knownSubtotal = 0;
+        let availableCount = 0;
+        const allCats = budgetEngine.CATEGORIES || ["intercityTransport", "accommodation", "food", "localTransport", "activities", "miscellaneous"];
+        const catLabels = budgetEngine.CATEGORY_LABELS || {
+          intercityTransport: "Intercity Transport",
+          accommodation: "Accommodation",
+          food: "Food & Dining",
+          localTransport: "Local Transport",
+          activities: "Activities & Sightseeing",
+          miscellaneous: "Miscellaneous & Buffer"
+        };
+        const breakdown = {};
+        allCats.forEach(cat => {
+          const item = expenses[cat] || { amount: null, status: "unavailable" };
+          const isAvail = item.amount !== null && typeof item.amount === "number" && item.status !== "unavailable";
+          if (isAvail) {
+            knownSubtotal += item.amount;
+            availableCount++;
+          }
+          breakdown[cat] = {
+            category: cat,
+            label: catLabels[cat] || cat,
+            amount: isAvail ? item.amount : null,
+            status: item.status,
+            isAvailable: isAvail,
+            notes: item.notes
+          };
+        });
+
+        if (costTotalDisplay) {
+          costTotalDisplay.textContent = `₹${formatINR(knownSubtotal)}*`;
+        }
+        if (costTotalNote) {
+          costTotalNote.textContent = `Known subtotal (${availableCount}/6 categories available - Contingency unsupplied)`;
+        }
+        if (costPerTravellerDisplay) {
+          const totalT = numAdults + numChildren + numInfants;
+          costPerTravellerDisplay.textContent = totalT > 0 ? `₹${formatINR(Math.round(knownSubtotal / totalT))}` : "—";
+        }
+        if (costPerTravellerNote) {
+          const totalT = numAdults + numChildren + numInfants;
+          costPerTravellerNote.textContent = `Average per traveller (${totalT} total traveller${totalT === 1 ? "" : "s"})`;
+        }
+
+        if (budgetTableBody) {
+          const rows = allCats.map(cat => {
+            const item = breakdown[cat];
+            const statusBadge = `<span class="badge-status badge-status-${item.status}">${item.status}</span>`;
+            const costHtml = item.isAvailable ? `₹${formatINR(item.amount)}` : '<span class="status-unavailable-tag">Unavailable</span>';
+            const pct = (item.isAvailable && knownSubtotal > 0)
+              ? `${Math.round((item.amount / knownSubtotal) * 100)}%`
+              : "—";
+            const noteText = item.notes || (item.isAvailable ? "Calculated expense." : "Rate unavailable.");
+            return `
+              <tr>
+                <th scope="row">
+                  <strong>${escapeHTML(item.label)}</strong> ${statusBadge}
+                </th>
+                <td>${pct}</td>
+                <td class="cost-col">${costHtml}</td>
+                <td>${escapeHTML(noteText)}</td>
+              </tr>
+            `;
+          }).join("");
+
+          const contingencyRow = `
+            <tr class="table-subtotal-row">
+              <th scope="row"><strong>Contingency Buffer (Unsupplied)</strong></th>
+              <td>—</td>
+              <td class="cost-col">—</td>
+              <td>Explicit contingency percentage (0–100%) not entered; cushion excluded.</td>
+            </tr>
+          `;
+
+          const totalRow = `
+            <tr class="table-total-row">
+              <th scope="row">
+                <strong>Known Subtotal</strong>
+                <span class="badge-pill badge-incomplete">Incomplete</span>
+              </th>
+              <td>100%</td>
+              <td class="cost-col"><strong>₹${formatINR(knownSubtotal)}*</strong></td>
+              <td>Reflects available expenses only; contingency not applied.</td>
+            </tr>
+          `;
+
+          budgetTableBody.innerHTML = rows + contingencyRow + totalRow;
+        }
+
+        // Dynamic Category Allocations Progress Bar (Incomplete state without contingency)
+        if (breakdownBarsVisual) {
+          if (knownSubtotal > 0) {
+            let barsHtml = "";
+            allCats.forEach(cat => {
+              const item = breakdown[cat];
+              if (item.isAvailable && item.amount > 0) {
+                const pct = (item.amount / knownSubtotal) * 100;
+                barsHtml += `<div class="bar-segment bar-${cat}" style="width: ${pct.toFixed(2)}%;" title="${escapeHTML(item.label)}: ₹${formatINR(item.amount)} (${Math.round(pct)}%)" aria-label="${escapeHTML(item.label)}: ₹${formatINR(item.amount)} (${Math.round(pct)}%)"></div>`;
+              }
+            });
+            breakdownBarsVisual.innerHTML = barsHtml || '<div class="bar-segment bar-empty" style="width: 100%;" title="No positive expenses to allocate"></div>';
+          } else {
+            breakdownBarsVisual.innerHTML = '<div class="bar-segment bar-empty" style="width: 100%;" title="No available expenses entered"></div>';
+          }
+        }
+      } else {
+        // Fallback to legacy calculateBudget if V2 budget engine not available
+        const legacyData = calculateBudget(destKey, days, numAdults, numChildren, style, budget);
+        if (legacyData) {
+          if (costTotalDisplay) costTotalDisplay.textContent = `₹${formatINR(legacyData.totalCost)}`;
+          if (costPerTravellerDisplay) costPerTravellerDisplay.textContent = `₹${formatINR(legacyData.perPersonCost)}`;
+          if (comparisonStatus) comparisonStatus.innerHTML = `<span class="status-pill ${legacyData.comparison.badgeClass}">${legacyData.comparison.badgeText}</span>`;
+          if (comparisonDetail) comparisonDetail.textContent = legacyData.comparison.detailText;
+          if (budgetTableBody) {
+            budgetTableBody.innerHTML = legacyData.categories.map(cat => `
+              <tr>
+                <th scope="row">
+                  <span class="color-dot" style="background: ${cat.color};" aria-hidden="true"></span>
+                  <strong>${escapeHTML(cat.name)}</strong>
+                </th>
+                <td>${escapeHTML(cat.share)}</td>
+                <td class="cost-col">₹${formatINR(cat.cost)}</td>
+                <td>${escapeHTML(cat.covers)}</td>
+              </tr>
+            `).join("");
+          }
+          if (breakdownBarsVisual) {
+            breakdownBarsVisual.innerHTML = `
+              <div class="bar-segment bar-accommodation" style="width: 40%;" title="Accommodation 40%"></div>
+              <div class="bar-segment bar-food" style="width: 25%;" title="Food & Dining 25%"></div>
+              <div class="bar-segment bar-transport" style="width: 15%;" title="Local Transit 15%"></div>
+              <div class="bar-segment bar-activities" style="width: 12%;" title="Activities & Sightseeing 12%"></div>
+              <div class="bar-segment bar-contingency" style="width: 8%;" title="Contingency 8%"></div>
+            `;
+          }
+        }
       }
 
       // 5. Render Itinerary Timeline
@@ -2135,9 +3742,7 @@
               </div>
               <span class="day-theme-tag">Authentic Destination Schedule</span>
             </header>
-
             <div class="day-body">
-              <!-- Morning Slot -->
               <div class="time-slot slot-morning">
                 <div class="slot-time-col">
                   <span class="slot-icon" aria-hidden="true">${day.morning.icon}</span>
@@ -2153,8 +3758,6 @@
                   ${day.morning.tip ? `<p class="slot-tip">💡 <strong>Tip:</strong> ${escapeHTML(day.morning.tip)}</p>` : ""}
                 </div>
               </div>
-
-              <!-- Afternoon Slot -->
               <div class="time-slot slot-afternoon">
                 <div class="slot-time-col">
                   <span class="slot-icon" aria-hidden="true">${day.afternoon.icon}</span>
@@ -2170,8 +3773,6 @@
                   ${day.afternoon.tip ? `<p class="slot-tip">💡 <strong>Tip:</strong> ${escapeHTML(day.afternoon.tip)}</p>` : ""}
                 </div>
               </div>
-
-              <!-- Evening Slot -->
               <div class="time-slot slot-evening">
                 <div class="slot-time-col">
                   <span class="slot-icon" aria-hidden="true">${day.evening.icon}</span>
@@ -2187,8 +3788,6 @@
                   ${day.evening.tip ? `<p class="slot-tip">💡 <strong>Tip:</strong> ${escapeHTML(day.evening.tip)}</p>` : ""}
                 </div>
               </div>
-
-              <!-- Local Food Recommendation -->
               ${day.food ? `
                 <div class="day-food-card">
                   <span class="food-icon" aria-hidden="true">🍲</span>
@@ -2199,8 +3798,6 @@
                   </div>
                 </div>
               ` : ""}
-
-              <!-- Daily Pacing Tip -->
               ${day.pacingTip ? `
                 <div class="day-pro-tip">
                   <span class="tip-bulb" aria-hidden="true">📌</span>
@@ -2212,7 +3809,44 @@
         `).join("");
       }
 
-      // Switch visibility
+      
+      // -----------------------------------------------------------------------
+      // 5. Smart Destination Outfit & Style Guide Rendering (ANTI-08)
+      // -----------------------------------------------------------------------
+      if (typeof window !== "undefined" && window.WANDERINDIA_OUTFIT_ENGINE) {
+        const travelMonth = travelMonthSelect ? (parseInt(travelMonthSelect.value, 10) || 12) : 12;
+        try {
+          const outfitData = window.WANDERINDIA_OUTFIT_ENGINE.generateOutfitRecommendations({
+            destination: destKey,
+            month: travelMonth,
+            adults: numAdults,
+            children: numChildren,
+            infants: numInfants,
+            travelStyle: style,
+            interests: interests
+          });
+
+          const dayOutfits = window.WANDERINDIA_OUTFIT_ENGINE.generateDayWiseOutfitPlan(
+            itineraryData,
+            destKey,
+            travelMonth,
+            { adults: numAdults, children: numChildren, infants: numInfants }
+          );
+
+          renderOutfitGuide(outfitData, dayOutfits, {
+            depCity: depCity,
+            days: days,
+            nights: nights,
+            travellersSummary: bannerParamsSummary ? bannerParamsSummary.innerText : "",
+            adults: numAdults,
+            children: numChildren,
+            infants: numInfants
+          });
+        } catch (err) {
+          console.warn("WanderIndia Outfit Engine warning:", err);
+        }
+      }
+
       if (emptyState) emptyState.hidden = true;
       if (outputContainer) outputContainer.hidden = false;
     }
@@ -2228,8 +3862,8 @@
         const depCity = departureInput.value.trim();
         const destKey = destinationSelect.value;
         const days = parseInt(durationNumber.value, 10) || 5;
-        const adults = parseInt(adultsInput.value, 10) || 2;
-        const children = parseInt(childrenInput.value, 10) || 0;
+        const adults = adultsInput ? (parseInt(adultsInput.value, 10) || 0) : 0;
+        const children = childrenInput ? (parseInt(childrenInput.value, 10) || 0) : 0;
         const budget = totalBudgetInput ? totalBudgetInput.value.trim() : "";
 
         const interestBoxes = document.querySelectorAll('input[name="interests"]:checked');
@@ -2253,12 +3887,62 @@
     if (btnReset) {
       btnReset.addEventListener("click", () => {
         if (form) form.reset();
+        roomsManuallyEdited = false;
         updateDuration(5);
+        if (nightsNumber) {
+          nightsNumber.value = 4;
+          updateNightsBadge(4);
+        }
+        if (adultsInput) adultsInput.value = 2;
+        if (childrenInput) childrenInput.value = 0;
+        if (infantsInput) infantsInput.value = 0;
+        if (roomsInput) roomsInput.value = 1;
+        if (suggestedRoomsInput) suggestedRoomsInput.value = 1;
+        if (suggestedRoomsBadge) suggestedRoomsBadge.textContent = "1 Room Suggested";
+        if (contingencyInput) contingencyInput.value = "";
+        if (travelMonthSelect) travelMonthSelect.value = "12";
+        if (travelSeasonBadge) travelSeasonBadge.textContent = "Peak Winter";
+
+        // Reset Itemized Expense Category Fields
+        const expenseCategoryPrefixes = ["intercity", "accommodation", "food", "local", "activities", "miscellaneous"];
+        expenseCategoryPrefixes.forEach(prefix => {
+          const amtEl = document.querySelector(`#expense-${prefix}-amount`);
+          const statusEl = document.querySelector(`#expense-${prefix}-status`);
+          const notesEl = document.querySelector(`#expense-${prefix}-notes`);
+          const sourceEl = document.querySelector(`#expense-${prefix}-source`);
+          if (amtEl) amtEl.value = "";
+          if (statusEl) statusEl.value = "unavailable";
+          if (notesEl) notesEl.value = "";
+          if (sourceEl) sourceEl.value = "";
+        });
+
         if (destinationPreview) destinationPreview.hidden = true;
         if (budgetPreview) budgetPreview.textContent = "";
+        if (summaryTargetVarianceRow) summaryTargetVarianceRow.hidden = true;
+        if (summaryVarianceVal) summaryVarianceVal.textContent = "—";
+        if (breakdownBarsVisual) {
+          breakdownBarsVisual.innerHTML = '<div class="bar-segment bar-empty" style="width: 100%;" title="Category allocations will appear here when your trip is created"></div>';
+        }
+
+        // Clear advisories and errors
+        if (travellersError) { travellersError.hidden = true; travellersError.textContent = ""; }
+        if (travellersWarning) { travellersWarning.hidden = true; travellersWarning.textContent = ""; }
+        if (roomsError) { roomsError.hidden = true; roomsError.textContent = ""; }
+        if (roomsAdvisory) { roomsAdvisory.hidden = true; roomsAdvisory.textContent = ""; }
+        if (nightsError) { nightsError.hidden = true; nightsError.textContent = ""; }
+        if (nightsWarning) { nightsWarning.hidden = true; nightsWarning.textContent = ""; }
+        if (contingencyError) { contingencyError.hidden = true; contingencyError.textContent = ""; }
+
+        const destError = document.querySelector("#destination-error");
+        if (destError) { destError.hidden = true; destError.textContent = ""; }
+        const depError = document.querySelector("#departure-city-error");
+        if (depError) { depError.hidden = true; depError.textContent = ""; }
+
         if (emptyState) emptyState.hidden = false;
         if (outputContainer) outputContainer.hidden = true;
         currentRegenSeed = 0;
+
+        onTravellersChange();
       });
     }
 
@@ -2304,7 +3988,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // Save Trip to LocalStorage
+    // Save Trip to LocalStorage (ANTI-02: Writes V2 Schema on User Action Only)
     // -------------------------------------------------------------------------
     if (btnSaveTrip) {
       btnSaveTrip.addEventListener("click", () => {
@@ -2313,8 +3997,18 @@
         const depCity = departureInput.value.trim();
         const destKey = destinationSelect.value;
         const days = parseInt(durationNumber.value, 10) || 5;
-        const adults = parseInt(adultsInput.value, 10) || 2;
+        const nights = nightsNumber ? (parseInt(nightsNumber.value, 10) || 0) : Math.max(0, days - 1);
+        const adults = parseInt(adultsInput.value, 10) || 0;
         const children = parseInt(childrenInput.value, 10) || 0;
+        const infants = infantsInput ? (parseInt(infantsInput.value, 10) || 0) : 0;
+        const selectedRooms = roomsInput ? (parseInt(roomsInput.value, 10) || 1) : 1;
+        const suggestedRooms = suggestedRoomsInput ? (parseInt(suggestedRoomsInput.value, 10) || 1) : 1;
+
+        const contRaw = (contingencyInput && contingencyInput.value !== null && contingencyInput.value !== undefined)
+          ? String(contingencyInput.value).trim()
+          : "";
+        const contingencyVal = contRaw !== "" ? parseFloat(contRaw) : null;
+
         const budget = totalBudgetInput ? totalBudgetInput.value.trim() : "";
 
         const interestBoxes = document.querySelectorAll('input[name="interests"]:checked');
@@ -2323,19 +4017,86 @@
         const styleRadio = document.querySelector('input[name="travelStyle"]:checked');
         const travelStyle = styleRadio ? styleRadio.value : "balanced";
 
-        const tripData = {
+        // Collect 6 itemized expense categories
+        const categories = [
+          { key: "intercityTransport", id: "intercity" },
+          { key: "accommodation", id: "accommodation" },
+          { key: "food", id: "food" },
+          { key: "localTransport", id: "local" },
+          { key: "activities", id: "activities" },
+          { key: "miscellaneous", id: "miscellaneous" }
+        ];
+        const expenses = {};
+        categories.forEach(({ key, id }) => {
+          const amtEl = document.querySelector(`#expense-${id}-amount`);
+          const statusEl = document.querySelector(`#expense-${id}-status`);
+          const notesEl = document.querySelector(`#expense-${id}-notes`);
+          const sourceEl = document.querySelector(`#expense-${id}-source`);
+
+          const amt = (amtEl && amtEl.value !== null && amtEl.value !== undefined && String(amtEl.value).trim() !== "")
+            ? parseFloat(amtEl.value)
+            : null;
+          let status = "unavailable";
+          if (amt === null) {
+            status = "unavailable";
+          } else {
+            status = (statusEl && statusEl.value !== "unavailable") ? statusEl.value : "user_entered";
+          }
+          const notes = (notesEl && typeof notesEl.value === "string" && notesEl.value.trim() !== "")
+            ? notesEl.value.trim()
+            : null;
+          const source = (sourceEl && typeof sourceEl.value === "string" && sourceEl.value.trim() !== "")
+            ? sourceEl.value.trim()
+            : null;
+
+          expenses[key] = {
+            amount: amt,
+            currency: "INR",
+            status: status,
+            notes: notes,
+            source: source
+          };
+        });
+
+        // Construct canonical V2 Saved Trip Data
+        const v2TripData = {
+          schema_version: "2.0",
           savedAt: new Date().toISOString(),
           departureCity: depCity,
           destination: destKey,
-          duration: days,
+          duration: days, // Backward-compatible alias
+          tripDays: days,
+          accommodationNights: nights,
           adults: adults,
           children: children,
+          infants: infants,
+          travellers: {
+            adults: adults,
+            children: children,
+            infants: infants,
+            total: adults + children + infants
+          },
+          rooms: {
+            suggested: suggestedRooms,
+            selected: selectedRooms
+          },
+          contingencyPercentage: contingencyVal,
+          expenses: expenses,
           totalBudget: budget,
           interests: interests,
-          travelStyle: travelStyle
+          travelStyle: travelStyle,
+          packingChecklistState: activePlannerPackingCtrl ? {
+            tripKey: activePlannerPackingCtrl.getTripKey(),
+            items: activePlannerPackingCtrl.getItems()
+          } : null
         };
 
-        const success = safeSetStorage(STORAGE_KEY, tripData);
+        const success = safeSetStorage(STORAGE_KEY, v2TripData);
+        if (success) {
+          inMemoryRawSavedTripString = JSON.stringify(v2TripData);
+          inMemoryLoadedTrip = v2TripData;
+        }
+
         if (saveStatusMsg) {
           if (success) {
             saveStatusMsg.textContent = "✓ Itinerary saved to browser!";
@@ -2346,6 +4107,13 @@
             if (saveStatusMsg) saveStatusMsg.textContent = "";
           }, 4000);
         }
+
+        if (savedTripAlert && savedTripSummary && success) {
+          savedTripAlert.hidden = false;
+          const destObj = PLANNER_DESTINATIONS[destKey];
+          const destName = destObj ? destObj.name : destKey;
+          savedTripSummary.textContent = `Trip to ${destName} (${days} Days) saved on ${new Date(v2TripData.savedAt).toLocaleDateString()}.`;
+        }
       });
     }
 
@@ -2355,6 +4123,8 @@
     if (btnClearSaved) {
       btnClearSaved.addEventListener("click", () => {
         safeRemoveStorage(STORAGE_KEY);
+        inMemoryRawSavedTripString = null;
+        inMemoryLoadedTrip = null;
         if (savedTripAlert) savedTripAlert.hidden = true;
         if (saveStatusMsg) {
           saveStatusMsg.textContent = "Saved trip cleared from browser.";
@@ -2398,67 +4168,225 @@
     }
 
     // -------------------------------------------------------------------------
-    // Initialization: Check Storage & URL
+    // Initialization: Check Storage (Safe V1/V2 Compatibility) & URL
     // -------------------------------------------------------------------------
     const urlDestination = handleUrlParams();
-    const savedTrip = safeGetStorage(STORAGE_KEY);
+    const rawStoredString = readSavedTripRaw(STORAGE_KEY);
+    inMemoryRawSavedTripString = rawStoredString;
 
-    if (savedTrip && savedTrip.destination && PLANNER_DESTINATIONS[savedTrip.destination]) {
-      // If no conflicting URL param, or if matching, show saved trip notice
-      if (savedTripAlert && savedTripSummary) {
-        savedTripAlert.hidden = false;
-        const destObj = PLANNER_DESTINATIONS[savedTrip.destination];
-        savedTripSummary.textContent = `Trip to ${destObj ? destObj.name : savedTrip.destination} (${savedTrip.duration} Days) saved on ${new Date(savedTrip.savedAt).toLocaleDateString()}.`;
+    if (rawStoredString) {
+      let parsedTrip = null;
+      let isMalformed = false;
+
+      try {
+        parsedTrip = JSON.parse(rawStoredString);
+      } catch (parseErr) {
+        isMalformed = true;
+        console.warn("Stored trip data in localStorage is malformed JSON:", parseErr);
       }
 
-      // Populate form fields from saved trip if user did not specify a different destination in the URL
-      if (!urlDestination || urlDestination === savedTrip.destination) {
-        if (departureInput && savedTrip.departureCity) {
-          departureInput.value = savedTrip.departureCity;
+      if (isMalformed || !parsedTrip || typeof parsedTrip !== "object" || Array.isArray(parsedTrip)) {
+        // Safe malformed handling: Show polite advisory in notification banner.
+        // CRITICAL RULE: NEVER delete, overwrite, or mutate the malformed storage string.
+        if (savedTripAlert && savedTripSummary) {
+          savedTripAlert.hidden = false;
+          savedTripSummary.textContent = "Saved trip data could not be parsed. Your stored data has been preserved without modification.";
         }
-        if (destinationSelect && savedTrip.destination) {
-          destinationSelect.value = savedTrip.destination;
-          syncDestinationPreview(savedTrip.destination);
+      } else {
+        // Adapt legacy V1 in-memory, or pass through V2 schema directly
+        // CRITICAL RULE: Do NOT overwrite localStorage with adapted data on load!
+        const activeTrip = adaptStoredTrip(parsedTrip);
+        inMemoryLoadedTrip = activeTrip;
+
+        if (!activeTrip) {
+          // Malformed or invalid V2 schema: preserve storage, notify user safely
+          if (savedTripAlert && savedTripSummary) {
+            savedTripAlert.hidden = false;
+            savedTripSummary.textContent = "Saved trip data could not be parsed. Your stored data has been preserved without modification.";
+          }
+          return;
         }
-        if (savedTrip.duration) {
-          updateDuration(savedTrip.duration);
-        }
-        if (adultsInput && savedTrip.adults) {
-          adultsInput.value = savedTrip.adults;
-        }
-        if (childrenInput && savedTrip.children !== undefined) {
-          childrenInput.value = savedTrip.children;
-        }
-        if (totalBudgetInput && savedTrip.totalBudget) {
-          totalBudgetInput.value = savedTrip.totalBudget;
-          if (budgetPreview) {
-            budgetPreview.textContent = `Formatted: ₹${formatINR(savedTrip.totalBudget)}`;
+
+        if (activeTrip && activeTrip.destination && PLANNER_DESTINATIONS[activeTrip.destination]) {
+          const destObj = PLANNER_DESTINATIONS[activeTrip.destination];
+          const destName = destObj ? destObj.name : activeTrip.destination;
+          const daysCount = activeTrip.tripDays || activeTrip.duration || 5;
+          const savedDate = activeTrip.savedAt ? new Date(activeTrip.savedAt).toLocaleDateString() : "earlier";
+          const isLegacy = !parsedTrip.schema_version || parsedTrip.schema_version !== "2.0";
+
+          if (savedTripAlert && savedTripSummary) {
+            savedTripAlert.hidden = false;
+            savedTripSummary.textContent = `Trip to ${destName} (${daysCount} Days)${isLegacy ? " (Legacy V1)" : ""} saved on ${savedDate}.`;
+          }
+
+          // Populate form fields from saved trip if user did not specify a different destination in the URL
+          if (!urlDestination || urlDestination === activeTrip.destination) {
+            if (departureInput && activeTrip.departureCity) {
+              departureInput.value = activeTrip.departureCity;
+            }
+            if (destinationSelect && activeTrip.destination) {
+              destinationSelect.value = activeTrip.destination;
+              syncDestinationPreview(activeTrip.destination);
+            }
+            if (activeTrip.tripDays || activeTrip.duration) {
+              updateDuration(activeTrip.tripDays || activeTrip.duration);
+            }
+            if (nightsNumber && activeTrip.accommodationNights !== undefined && activeTrip.accommodationNights !== null) {
+              nightsNumber.value = activeTrip.accommodationNights;
+              updateNightsBadge(activeTrip.accommodationNights);
+            }
+            if (adultsInput && activeTrip.adults !== undefined && activeTrip.adults !== null) {
+              adultsInput.value = activeTrip.adults;
+            }
+            if (childrenInput && activeTrip.children !== undefined && activeTrip.children !== null) {
+              childrenInput.value = activeTrip.children;
+            }
+            if (infantsInput && activeTrip.infants !== undefined && activeTrip.infants !== null) {
+              infantsInput.value = activeTrip.infants;
+            }
+            if (roomsInput) {
+              if (activeTrip.rooms && activeTrip.rooms.selected !== undefined) {
+                roomsInput.value = activeTrip.rooms.selected;
+              } else if (activeTrip.selectedRooms !== undefined) {
+                roomsInput.value = activeTrip.selectedRooms;
+              }
+            }
+            if (suggestedRoomsInput) {
+              if (activeTrip.rooms && activeTrip.rooms.suggested !== undefined) {
+                suggestedRoomsInput.value = activeTrip.rooms.suggested;
+                if (suggestedRoomsBadge) {
+                  suggestedRoomsBadge.textContent = `${activeTrip.rooms.suggested} Room${activeTrip.rooms.suggested === 1 ? "" : "s"} Suggested`;
+                }
+              } else {
+                // For V1 trips without rooms, compute suggestion dynamically
+                const travellerEngine = (typeof window !== "undefined" && window.WANDERINDIA_TRAVELLER_ENGINE)
+                  ? window.WANDERINDIA_TRAVELLER_ENGINE
+                  : (typeof WANDERINDIA_TRAVELLER_ENGINE !== "undefined" ? WANDERINDIA_TRAVELLER_ENGINE : null);
+                if (travellerEngine && typeof travellerEngine.calculateSuggestedRooms === "function") {
+                  const sugg = travellerEngine.calculateSuggestedRooms(
+                    activeTrip.adults,
+                    activeTrip.children || 0,
+                    activeTrip.infants || 0
+                  );
+                  if (sugg && sugg.success) {
+                    suggestedRoomsInput.value = sugg.suggestedRooms;
+                    if (suggestedRoomsBadge) {
+                      suggestedRoomsBadge.textContent = `${sugg.suggestedRooms} Room${sugg.suggestedRooms === 1 ? "" : "s"} Suggested`;
+                    }
+                    if (roomsInput && (!roomsInput.value || roomsInput.value === "1")) {
+                      roomsInput.value = sugg.suggestedRooms;
+                    }
+                  }
+                }
+              }
+            }
+            if (contingencyInput && activeTrip.contingencyPercentage !== undefined && activeTrip.contingencyPercentage !== null) {
+              contingencyInput.value = activeTrip.contingencyPercentage;
+            }
+
+            if (activeTrip.packingChecklistState && Array.isArray(activeTrip.packingChecklistState.items)) {
+              restoredSavedPackingState = activeTrip.packingChecklistState;
+            }
+
+            // Restore V2 Itemized Expenses if present
+            if (activeTrip.expenses && typeof activeTrip.expenses === "object") {
+              const categories = [
+                { key: "intercityTransport", id: "intercity" },
+                { key: "accommodation", id: "accommodation" },
+                { key: "food", id: "food" },
+                { key: "localTransport", id: "local" },
+                { key: "activities", id: "activities" },
+                { key: "miscellaneous", id: "miscellaneous" }
+              ];
+              categories.forEach(({ key, id }) => {
+                const catData = activeTrip.expenses[key];
+                if (catData) {
+                  const amtEl = document.querySelector(`#expense-${id}-amount`);
+                  const statusEl = document.querySelector(`#expense-${id}-status`);
+                  const notesEl = document.querySelector(`#expense-${id}-notes`);
+                  const sourceEl = document.querySelector(`#expense-${id}-source`);
+                  if (amtEl && catData.amount !== undefined && catData.amount !== null) amtEl.value = catData.amount;
+                  if (statusEl && catData.status) statusEl.value = catData.status;
+                  if (notesEl && catData.notes) notesEl.value = catData.notes;
+                  if (sourceEl && catData.source) sourceEl.value = catData.source;
+                }
+              });
+            }
+
+            if (totalBudgetInput && activeTrip.totalBudget) {
+              totalBudgetInput.value = activeTrip.totalBudget;
+              if (budgetPreview) {
+                budgetPreview.textContent = `Formatted: ₹${formatINR(activeTrip.totalBudget)}`;
+              }
+            }
+            if (Array.isArray(activeTrip.interests)) {
+              document.querySelectorAll('input[name="interests"]').forEach(box => {
+                box.checked = activeTrip.interests.includes(box.value);
+              });
+            }
+            if (activeTrip.travelStyle) {
+              const radio = document.querySelector(`input[name="travelStyle"][value="${activeTrip.travelStyle}"]`);
+              if (radio) radio.checked = true;
+            }
+
+            // Render the saved trip
+            renderPlan(
+              activeTrip.destination,
+              activeTrip.tripDays || activeTrip.duration,
+              activeTrip.departureCity || "Mumbai",
+              activeTrip.adults !== undefined ? activeTrip.adults : 2,
+              activeTrip.children || 0,
+              activeTrip.totalBudget || "",
+              activeTrip.interests || ["culture", "nature", "food"],
+              activeTrip.travelStyle || "balanced",
+              0
+            );
+
+            // Update live dynamic budget summary with restored values
+            updateLiveBudget();
           }
         }
-        if (Array.isArray(savedTrip.interests)) {
-          document.querySelectorAll('input[name="interests"]').forEach(box => {
-            box.checked = savedTrip.interests.includes(box.value);
-          });
-        }
-        if (savedTrip.travelStyle) {
-          const radio = document.querySelector(`input[name="travelStyle"][value="${savedTrip.travelStyle}"]`);
-          if (radio) radio.checked = true;
-        }
-
-        // Render the saved trip
-        renderPlan(
-          savedTrip.destination,
-          savedTrip.duration,
-          savedTrip.departureCity || "Mumbai",
-          savedTrip.adults || 2,
-          savedTrip.children || 0,
-          savedTrip.totalBudget || "",
-          savedTrip.interests || ["culture", "nature", "food"],
-          savedTrip.travelStyle || "balanced",
-          0
-        );
       }
+    } else {
+      // No saved trip in storage: initialize live room suggestions and budget summary
+      onTravellersChange();
+      updateLiveBudget();
     }
+
+    // Attach active DOM controller methods to window for inspection & testing
+    if (typeof window !== "undefined") {
+      window.WanderIndiaPlanner = window.WanderIndiaPlanner || {};
+      window.WanderIndiaPlanner.updateLiveBudget = updateLiveBudget;
+      window.WanderIndiaPlanner.getItemizedExpensesFromDOM = getItemizedExpensesFromDOM;
+      window.WanderIndiaPlanner.onTravellersChange = onTravellersChange;
+      window.WanderIndiaPlanner.onRoomsChange = onRoomsChange;
+      window.WanderIndiaPlanner.onNightsChange = onNightsChange;
+      window.WanderIndiaPlanner.validateForm = validateForm;
+      window.WanderIndiaPlanner.renderPlan = renderPlan;
+    }
+    });
+  }
+
+  // Window exposure for browser inspection and tests
+  if (typeof window !== "undefined") {
+    window.WanderIndiaPlanner = Object.assign(window.WanderIndiaPlanner || {}, {
+      STORAGE_KEY: STORAGE_KEY,
+      getRawSavedTripString: getRawSavedTripString,
+      getLoadedTripData: getLoadedTripData,
+      adaptStoredTrip: adaptStoredTrip,
+      validateV2TripPayload: validateV2TripPayload,
+      readSavedTripRaw: readSavedTripRaw,
+      safeGetStorage: safeGetStorage,
+      safeSetStorage: safeSetStorage,
+      safeRemoveStorage: safeRemoveStorage,
+      calculateSuggestedRooms: calculateSuggestedRooms,
+      validateRoomSelection: validateRoomSelection,
+      calculateAccommodationExpense: calculateAccommodationExpense,
+      calculateFoodExpense: calculateFoodExpense,
+      calculateItemizedBudget: calculateItemizedBudget,
+      validateTripGeneration: validateTripGeneration,
+      getTravellerEngine: getTravellerEngine,
+      getBudgetEngine: getBudgetEngine
     });
   }
 
@@ -2469,7 +4397,24 @@
       ALIASES,
       generateItinerary,
       calculateBudget,
-      formatINR
+      formatINR,
+      STORAGE_KEY,
+      readSavedTripRaw,
+      getRawSavedTripString,
+      getLoadedTripData,
+      adaptStoredTrip,
+      validateV2TripPayload,
+      safeGetStorage,
+      safeSetStorage,
+      safeRemoveStorage,
+      calculateSuggestedRooms,
+      validateRoomSelection,
+      calculateAccommodationExpense,
+      calculateFoodExpense,
+      calculateItemizedBudget,
+      validateTripGeneration,
+      getTravellerEngine,
+      getBudgetEngine
     };
   }
 })();

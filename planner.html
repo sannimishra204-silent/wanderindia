@@ -50,6 +50,7 @@
         <a class="nav-link" href="index.html#home">Home</a>
         <a class="nav-link" href="index.html#destinations">Destinations</a>
         <a class="nav-link active" href="planner.html" aria-current="page">Trip Planner</a>
+        <a class="nav-link" href="outfit.html">Outfit Guide</a>
         <a class="nav-link" href="safety.html">Safety Center</a>
         <a class="nav-link" href="wishlist.html" id="nav-wishlist-link">Wishlist <span class="nav-badge" id="nav-wishlist-count" hidden>0</span></a>
         <a class="nav-cta" href="index.html#destination-search">
@@ -186,6 +187,43 @@
             <p id="destination-error" class="field-error" role="alert" aria-live="polite" hidden></p>
           </div>
 
+          <!-- B2. Month of Travel (ANTI-08) -->
+          <div class="form-group" id="group-travel-month">
+            <div class="form-label-row">
+              <label for="travel-month" class="form-label">
+                Month of Travel
+                <span class="required" aria-hidden="true">*</span>
+              </label>
+              <span class="duration-badge" id="travel-season-badge" aria-live="polite">Peak Winter</span>
+            </div>
+            <div class="input-wrapper">
+              <span class="input-icon" aria-hidden="true">🗓️</span>
+              <select
+                id="travel-month"
+                name="travelMonth"
+                class="form-control"
+                required
+                aria-describedby="travel-month-hint"
+              >
+                <option value="1">January — Winter</option>
+                <option value="2">February — Late Winter</option>
+                <option value="3">March — Spring / Early Summer</option>
+                <option value="4">April — Summer</option>
+                <option value="5">May — Peak Summer</option>
+                <option value="6">June — Monsoon Arrival</option>
+                <option value="7">July — Monsoon</option>
+                <option value="8">August — Monsoon</option>
+                <option value="9">September — Post-Monsoon</option>
+                <option value="10">October — Autumn / Festive</option>
+                <option value="11">November — Early Winter</option>
+                <option value="12" selected>December — Peak Winter</option>
+              </select>
+            </div>
+            <p id="travel-month-hint" class="field-hint">
+              Sets destination climatological normals, temple dress guidelines, and tailored outfit recommendations.
+            </p>
+          </div>
+
           <!-- C. Trip Duration (1 - 14 Days) -->
           <div class="form-group">
             <div class="form-label-row">
@@ -234,13 +272,56 @@
             <p id="duration-error" class="field-error" role="alert" aria-live="polite" hidden></p>
           </div>
 
+          <!-- C2. Accommodation Nights (Independent) -->
+          <div class="form-group" id="group-accommodation-nights">
+            <div class="form-label-row">
+              <label for="nights-number" class="form-label">
+                Accommodation Nights
+                <span class="required" aria-hidden="true">*</span>
+              </label>
+              <span class="duration-badge" id="nights-badge" aria-live="polite">4 Nights</span>
+            </div>
+            <div class="stepper-row">
+              <div class="stepper">
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  id="nights-minus"
+                  aria-label="Decrease accommodation nights"
+                >−</button>
+                <input
+                  type="number"
+                  id="nights-number"
+                  name="accommodationNights"
+                  min="0"
+                  max="365"
+                  value="4"
+                  class="stepper-input nights-number-input"
+                  aria-label="Number of accommodation nights (0 or more)"
+                >
+                <button
+                  type="button"
+                  class="stepper-btn"
+                  id="nights-plus"
+                  aria-label="Increase accommodation nights"
+                >+</button>
+              </div>
+              <span class="unit-text">Nights</span>
+            </div>
+            <p id="nights-hint" class="field-hint">
+              Independent from trip days. Day trips have 0 nights; stays may match or exceed days for extended hotel bookings.
+            </p>
+            <p id="nights-error" class="field-error" role="alert" aria-live="assertive" hidden></p>
+            <div id="nights-warning" class="field-advisory" role="status" aria-live="polite" hidden></div>
+          </div>
+
           <!-- D. Travellers (Adults & Children) -->
           <div class="form-group">
             <span class="form-label">
               Travellers
               <span class="required" aria-hidden="true">*</span>
             </span>
-            <div class="travellers-grid">
+            <div class="travellers-grid travellers-grid-3">
               <!-- Adults -->
               <div class="traveller-card">
                 <div class="traveller-meta">
@@ -258,11 +339,11 @@
                     type="number"
                     id="adults-count"
                     name="adults"
-                    min="1"
+                    min="0"
                     max="10"
                     value="2"
                     class="stepper-input"
-                    aria-label="Number of adults (1 to 10)"
+                    aria-label="Number of adults (0 to 10)"
                   >
                   <button
                     type="button"
@@ -304,11 +385,481 @@
                   >+</button>
                 </div>
               </div>
+
+              <!-- Infants -->
+              <div class="traveller-card">
+                <div class="traveller-meta">
+                  <label for="infants-count" class="traveller-title">Infants</label>
+                  <span class="traveller-sub">Under 2</span>
+                </div>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    id="infants-minus"
+                    aria-label="Decrease infant count"
+                  >−</button>
+                  <input
+                    type="number"
+                    id="infants-count"
+                    name="infants"
+                    min="0"
+                    max="10"
+                    value="0"
+                    class="stepper-input"
+                    aria-label="Number of infants (0 to 10)"
+                  >
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    id="infants-plus"
+                    aria-label="Increase infant count"
+                  >+</button>
+                </div>
+              </div>
             </div>
             <p class="field-hint">
-              Calculates lodging and dining; children are weighted at 50% for standard accommodation &amp; meal estimations.
+              Adults, children, and infants are tracked separately for accurate room allocation and food dining estimates.
             </p>
-            <p id="travellers-error" class="field-error" role="alert" aria-live="polite" hidden></p>
+            <p id="travellers-error" class="field-error" role="alert" aria-live="assertive" hidden></p>
+            <div id="travellers-warning" class="field-advisory" role="status" aria-live="polite" hidden></div>
+          </div>
+
+          <!-- D2. Room Allocation (Suggested & Selected) -->
+          <div class="form-group" id="group-room-allocation">
+            <span class="form-label">
+              Room Allocation
+              <span class="required" aria-hidden="true">*</span>
+            </span>
+            <div class="rooms-allocation-grid">
+              <div class="room-suggested-card">
+                <span class="room-card-label">Suggested by Engine</span>
+                <span id="suggested-rooms-badge" class="badge-pill" aria-live="polite">1 Room Suggested</span>
+                <input type="hidden" id="suggested-rooms" name="suggestedRooms" value="1">
+              </div>
+
+              <div class="room-selected-card">
+                <div class="traveller-meta">
+                  <label for="rooms-count" class="traveller-title">Selected Rooms</label>
+                  <span class="traveller-sub">User Adjustable</span>
+                </div>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    id="rooms-minus"
+                    aria-label="Decrease room count"
+                  >−</button>
+                  <input
+                    type="number"
+                    id="rooms-count"
+                    name="selectedRooms"
+                    min="0"
+                    max="50"
+                    value="1"
+                    class="stepper-input"
+                    aria-label="Manually selected room count"
+                  >
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    id="rooms-plus"
+                    aria-label="Increase room count"
+                  >+</button>
+                </div>
+              </div>
+            </div>
+            <p id="rooms-hint" class="field-hint">
+              WanderIndia suggests rooms assuming up to 2 adults per room with accompanying minors sharing. You may freely adjust your room count.
+            </p>
+            <p id="rooms-error" class="field-error" role="alert" aria-live="assertive" hidden></p>
+            <div id="rooms-advisory" class="field-advisory" role="status" aria-live="polite" hidden></div>
+          </div>
+
+          <!-- D3. Itemized Travel Expenses (V2 Six Categories) -->
+          <fieldset class="form-group v2-expenses-section" id="v2-expenses-section">
+            <legend class="form-label">
+              Itemized Travel Expenses (V2)
+              <span class="optional-label">(Customizable)</span>
+            </legend>
+            <p class="field-hint">
+              Enter known itemized amounts or leave blank to keep as unavailable. Status, notes, and sources are tracked per category.
+            </p>
+
+            <!-- Status Legend Bar (ANTI-04B) -->
+            <div class="status-legend-bar" role="region" aria-label="Expense status guide">
+              <div class="status-legend-header">
+                <span class="status-legend-icon" aria-hidden="true">💡</span>
+                <span class="status-legend-title">Expense Status Guide</span>
+              </div>
+              <div class="status-legend-grid">
+                <div class="legend-item">
+                  <code class="legend-pill">estimated</code>
+                  <span class="legend-desc">An approximate price, not yet confirmed.</span>
+                </div>
+                <div class="legend-item">
+                  <code class="legend-pill">user_entered</code>
+                  <span class="legend-desc">An amount manually entered by you.</span>
+                </div>
+                <div class="legend-item">
+                  <code class="legend-pill">published</code>
+                  <span class="legend-desc">A price confirmed from an official published source.</span>
+                </div>
+                <div class="legend-item">
+                  <code class="legend-pill">unavailable</code>
+                  <span class="legend-desc">The price is not known yet.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="expenses-category-list">
+              <!-- 1. Intercity Transport -->
+              <div class="expense-category-card" data-category="intercityTransport">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">✈️</span>
+                  <span class="category-name">Intercity Transport</span>
+                </div>
+                <p class="category-desc">Travel cost to reach your destination, such as train, bus or flight.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-intercity-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-intercity-amount" name="expense_intercityTransport_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-intercity-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-intercity-status" name="expense_intercityTransport_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-intercity-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-intercity-notes" name="expense_intercityTransport_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-intercity-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-intercity-source" name="expense_intercityTransport_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Accommodation -->
+              <div class="expense-category-card" data-category="accommodation">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">🏨</span>
+                  <span class="category-name">Accommodation</span>
+                </div>
+                <p class="category-desc">Total hotel or stay cost for your trip.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-accommodation-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-accommodation-amount" name="expense_accommodation_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-accommodation-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-accommodation-status" name="expense_accommodation_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-accommodation-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-accommodation-notes" name="expense_accommodation_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-accommodation-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-accommodation-source" name="expense_accommodation_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Food -->
+              <div class="expense-category-card" data-category="food">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">🍲</span>
+                  <span class="category-name">Food &amp; Dining</span>
+                </div>
+                <p class="category-desc">Expected total cost of meals and drinks.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-food-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-food-amount" name="expense_food_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-food-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-food-status" name="expense_food_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-food-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-food-notes" name="expense_food_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-food-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-food-source" name="expense_food_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Local Transport -->
+              <div class="expense-category-card" data-category="localTransport">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">🚕</span>
+                  <span class="category-name">Local Transport</span>
+                </div>
+                <p class="category-desc">Auto, taxi, bus or other travel within the destination.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-local-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-local-amount" name="expense_localTransport_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-local-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-local-status" name="expense_localTransport_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-local-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-local-notes" name="expense_localTransport_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-local-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-local-source" name="expense_localTransport_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 5. Activities -->
+              <div class="expense-category-card" data-category="activities">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">🎟️</span>
+                  <span class="category-name">Activities &amp; Sightseeing</span>
+                </div>
+                <p class="category-desc">Entry tickets, tours and other activities.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-activities-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-activities-amount" name="expense_activities_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-activities-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-activities-status" name="expense_activities_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-activities-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-activities-notes" name="expense_activities_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-activities-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-activities-source" name="expense_activities_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 6. Miscellaneous -->
+              <div class="expense-category-card" data-category="miscellaneous">
+                <div class="category-header">
+                  <span class="category-icon" aria-hidden="true">📦</span>
+                  <span class="category-name">Miscellaneous</span>
+                </div>
+                <p class="category-desc">Other expenses such as shopping, tips or extra charges.</p>
+                <div class="category-fields-grid">
+                  <div class="field-col">
+                    <label for="expense-miscellaneous-amount" class="sub-label">
+                      Amount (₹)
+                      <span class="help-tooltip" title="Enter the total expected cost for this category, not the per-person amount." tabindex="0" role="tooltip" aria-label="Enter the total expected cost for this category, not the per-person amount.">ℹ️</span>
+                    </label>
+                    <input type="number" id="expense-miscellaneous-amount" name="expense_miscellaneous_amount" class="form-control" min="0" step="any" placeholder="Enter total amount">
+                    <span class="field-subtext">Enter the total expected cost for this category, not the per-person amount.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-miscellaneous-status" class="sub-label">
+                      Status
+                      <span class="help-tooltip" title="Select pricing confidence. See status guide above." tabindex="0" role="tooltip" aria-label="Select pricing confidence. See status guide above.">ℹ️</span>
+                    </label>
+                    <select id="expense-miscellaneous-status" name="expense_miscellaneous_status" class="form-control">
+                      <option value="estimated" title="An approximate price, not yet confirmed.">estimated</option>
+                      <option value="user_entered" title="An amount manually entered by you.">user_entered</option>
+                      <option value="published" title="A price confirmed from an official published source.">published</option>
+                      <option value="unavailable" selected title="The price is not known yet.">unavailable</option>
+                    </select>
+                    <span class="field-subtext">Pricing certainty level (see guide above)</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-miscellaneous-notes" class="sub-label">
+                      Notes
+                      <span class="help-tooltip" title="Add a short detail about what this expense includes." tabindex="0" role="tooltip" aria-label="Add a short detail about what this expense includes.">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-miscellaneous-notes" name="expense_miscellaneous_notes" class="form-control" placeholder="Example: 2 rooms for 4 nights">
+                    <span class="field-subtext">Add a short detail about what this expense includes.</span>
+                  </div>
+                  <div class="field-col">
+                    <label for="expense-miscellaneous-source" class="sub-label">
+                      Source
+                      <span class="help-tooltip" title="Where did you get this price?" tabindex="0" role="tooltip" aria-label="Where did you get this price?">ℹ️</span>
+                    </label>
+                    <input type="text" id="expense-miscellaneous-source" name="expense_miscellaneous_source" class="form-control" placeholder="Example: Hotel website, booking confirmation">
+                    <span class="field-subtext">Where did you get this price?</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p id="expenses-error" class="field-error" role="alert" aria-live="assertive" hidden></p>
+            <div id="expenses-warning" class="field-advisory" role="status" aria-live="polite" hidden></div>
+          </fieldset>
+
+          <!-- D4. Explicit Contingency Percentage Input (0–100%) -->
+          <div class="form-group" id="group-contingency-percentage">
+            <label for="contingency-percentage" class="form-label">
+              Contingency Cushion Percentage (0 – 100%)
+              <span class="required" aria-hidden="true">*</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-icon" aria-hidden="true">%</span>
+              <input
+                type="number"
+                id="contingency-percentage"
+                name="contingencyPercentage"
+                class="form-control"
+                min="0"
+                max="100"
+                step="1"
+                placeholder="Enter percentage (e.g. 10)"
+                required
+                aria-describedby="contingency-hint contingency-error"
+              >
+            </div>
+            <p id="contingency-hint" class="field-hint">
+              Extra budget kept aside for unexpected expenses. Example: 10% means an additional 10% of your known expenses. The percentage must be entered by you; no default is silently applied.
+            </p>
+            <p id="contingency-error" class="field-error" role="alert" aria-live="assertive" hidden></p>
+          </div>
+
+          <!-- D5. Dynamic Itemized Budget Summary (ANTI-04) -->
+          <div class="form-group v2-budget-summary-card" id="v2-budget-summary" aria-live="polite">
+            <div class="summary-card-header">
+              <span class="summary-card-title">Live Itemized Budget Summary</span>
+              <span id="budget-completeness-badge" class="badge-pill badge-incomplete">Incomplete Budget</span>
+            </div>
+            <div class="summary-metrics-list">
+              <div class="summary-metric-row">
+                <span class="metric-label">Known Subtotal:</span>
+                <span class="metric-val" id="summary-known-subtotal">₹0</span>
+              </div>
+              <div class="summary-metric-row">
+                <span class="metric-label">Contingency Cushion (<span id="summary-contingency-pct">—</span>%):</span>
+                <span class="metric-val" id="summary-contingency-amount">—</span>
+              </div>
+              <div class="summary-metric-row summary-total-row">
+                <span class="metric-label">Known Total:</span>
+                <span class="metric-val" id="summary-known-total">₹0</span>
+              </div>
+              <div class="summary-metric-row summary-target-variance-row" id="summary-target-variance-row" hidden>
+                <span class="metric-label" id="summary-variance-label">Target Budget Fit:</span>
+                <span class="metric-val" id="summary-variance-val">—</span>
+              </div>
+            </div>
+            <div id="budget-completeness-notice" class="budget-notice-incomplete" role="status">
+              Please enter an explicit contingency percentage (0–100%) to calculate your budget summary.
+            </div>
           </div>
 
           <!-- E. Estimated Total Trip Budget INR -->
@@ -591,12 +1142,8 @@
             <!-- Category Breakdown Table & Bars -->
             <div class="category-breakdown-card">
               <h4 class="breakdown-subtitle">Category Allocations</h4>
-              <div class="breakdown-bars-visual" id="breakdown-bars-visual" aria-hidden="true">
-                <div class="bar-segment bar-accommodation" style="width: 40%;" title="Accommodation 40%"></div>
-                <div class="bar-segment bar-food" style="width: 25%;" title="Food & Dining 25%"></div>
-                <div class="bar-segment bar-transport" style="width: 15%;" title="Local Transit 15%"></div>
-                <div class="bar-segment bar-activities" style="width: 12%;" title="Activities & Sightseeing 12%"></div>
-                <div class="bar-segment bar-contingency" style="width: 8%;" title="Contingency 8%"></div>
+              <div class="breakdown-bars-visual" id="breakdown-bars-visual" role="img" aria-label="Visual breakdown of travel budget allocations across expense categories">
+                <div class="bar-segment bar-empty" style="width: 100%;" title="Category allocations will appear here when your trip is created"></div>
               </div>
 
               <div class="table-responsive">
@@ -666,9 +1213,84 @@
               <!-- Populated dynamically via planner.js -->
             </div>
           </section>
+
+          <!-- E. Smart Destination Outfit Recommendation & Lookbook (ANTI-08) -->
+          <section class="planner-section outfit-section" id="outfit-section" aria-labelledby="outfit-section-title">
+            <div class="section-title-wrap">
+              <span class="section-icon" aria-hidden="true">👗</span>
+              <div>
+                <h3 id="outfit-section-title" class="section-heading">Smart Destination Outfit &amp; Style Guide</h3>
+                <p class="section-subheading">
+                  Climate-informed wardrobe, official temple attire rules, couple palettes, and day-wise outfit plans.
+                </p>
+              </div>
+            </div>
+
+            <!-- Climate & Seasonal Banner Card -->
+            <div class="outfit-climate-card" id="outfit-climate-card">
+              <!-- Populated dynamically via planner.js -->
+            </div>
+
+            <!-- Cultural & Temple Dress Code Advisory -->
+            <div class="outfit-advisory-banner" id="outfit-advisory-banner">
+              <!-- Populated dynamically via planner.js -->
+            </div>
+
+            <!-- Curated Visual Lookbook Gallery -->
+            <div class="outfit-lookbook-wrapper" id="outfit-lookbook-wrapper">
+              <div class="lookbook-header">
+                <h4 class="lookbook-title">Visual Style Lookbook &amp; Editorial Inspiration</h4>
+                <span class="lookbook-sub">Verified licensed photography matching regional conditions</span>
+              </div>
+              <div class="lookbook-grid" id="lookbook-grid">
+                <!-- Populated dynamically via planner.js with verified licensed photos -->
+              </div>
+            </div>
+
+            <!-- Styling Personas: Couples & Families -->
+            <div class="outfit-personas-grid" id="outfit-personas-grid">
+              <!-- Couple styling and family tips -->
+            </div>
+
+            <!-- Day-Wise Outfit Plan Timeline -->
+            <div class="day-outfits-wrapper" id="day-outfits-wrapper">
+              <div class="day-outfits-header">
+                <h4 class="day-outfits-title">Day-by-Day Activity-Matched Outfits</h4>
+                <p class="day-outfits-sub">Tailored to each day's scheduled attractions, sacred shrines, trails, and dining.</p>
+              </div>
+              <div class="day-outfits-container" id="day-outfits-container">
+                <!-- Populated dynamically via planner.js -->
+              </div>
+            </div>
+
+            <!-- Categorized Packing Checklist -->
+            <div class="outfit-packing-wrapper" id="outfit-packing-wrapper">
+              <div class="packing-header">
+                <h4 class="packing-title">Smart Destination Packing Checklist</h4>
+                <p class="packing-sub">Categorized essentials tailored to destination weather normals and cultural norms.</p>
+              </div>
+              <div class="packing-toolbar-wrap" id="planner-packing-toolbar"></div>
+              <div class="packing-grid" id="packing-grid">
+                <!-- Populated dynamically via planner.js -->
+              </div>
+            </div>
+
+            <!-- Print Guide Action Footer -->
+            <div class="outfit-actions-bar">
+              <button type="button" class="button button-primary" id="btn-print-outfit-guide">
+                <span aria-hidden="true">🖨️</span> Print / Save Outfit Guide (PDF)
+              </button>
+              <a href="outfit.html" id="btn-open-standalone-outfit" class="button button-outline-dark" style="margin-left: 0.5rem;">
+                <span aria-hidden="true">👔</span> Open Full Visual Library &amp; Outfit Guide &rarr;
+              </a>
+              <span class="outfit-print-hint">Formatted for clean A4 printing with complete source credits</span>
+            </div>
+          </section>
         </div>
       </section>
     </div>
+    <!-- Printable Outfit Guide Container (ANTI-08) -->
+    <div id="wanderindia-print-container" class="wanderindia-print-container" hidden aria-hidden="true"></div>
   </main>
 
   <!-- Global Site Footer -->
@@ -685,6 +1307,7 @@
         <a href="index.html#home">Home</a>
         <a href="index.html#destinations">Destinations</a>
         <a href="planner.html">Trip Planner</a>
+        <a href="outfit.html">Outfit Guide</a>
         <a href="safety.html">Safety Center</a>
       </div>
       <p class="copyright">&copy; <span id="current-year">2026</span> WanderIndia. All rights reserved.</p>
@@ -693,6 +1316,11 @@
 
   <!-- Planner Script -->
   <script src="data/discovery.js"></script>
+  <script src="data/planner-rates.js"></script>
+  <script id="script-outfits-data" src="data/outfits-data.js"></script>
+  <script id="script-outfit-engine" src="planner-outfit-engine.js"></script>
+  <script src="planner-budget-engine.js"></script>
+  <script src="planner-traveller-engine.js"></script>
   <script src="planner.js"></script>
 </body>
 </html>
