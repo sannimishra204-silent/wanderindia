@@ -47,7 +47,7 @@ console.log("  Destination & Outfit Visual Quality Correction                ");
 console.log("================================================================\n");
 
 // Load visual library
-const visualLibPath = path.resolve(__dirname, "../data/visual-library.js");
+const visualLibPath = path.resolve(__dirname, "../frontend/data/visual-library.js");
 const visualLib = require(visualLibPath);
 
 // -----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ runTest("All 13 destination heroes are geographically distinct with zero reuse",
 
     // If local asset, verify file exists on disk
     if (d.hero.imageUrl.startsWith("assets/images/")) {
-      const localPath = path.resolve(__dirname, "..", d.hero.imageUrl);
+      const localPath = path.resolve(__dirname, "..", "frontend", d.hero.imageUrl);
       assert.ok(fs.existsSync(localPath), `Local hero image file '${localPath}' must exist on disk`);
       heroImageFiles.add(d.hero.imageUrl);
     }
@@ -194,8 +194,8 @@ runTest("Curated Editorial Lookbook contains complete travel ensembles with full
 // Test 5: Complete Elimination of Ecommerce Shopping Catalogue Artifacts
 // -----------------------------------------------------------------------------
 runTest("Visual library, outfit.html, outfit.js, and outfit.css contain zero ecommerce artifacts", () => {
-  const outfitHtml = fs.readFileSync(path.resolve(__dirname, "../outfit.html"), "utf8");
-  const outfitJs = fs.readFileSync(path.resolve(__dirname, "../outfit.js"), "utf8");
+  const outfitHtml = fs.readFileSync(path.resolve(__dirname, "../frontend/outfit.html"), "utf8");
+  const outfitJs = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/outfit.js"), "utf8");
   const visualLibContent = fs.readFileSync(visualLibPath, "utf8");
 
   // 1. Verify no pricing symbols or strings in outfit cards
@@ -305,8 +305,8 @@ runTest("Strict boundary: Destination scenes are never outfits, and outfits are 
 // Test 9: DOM Structure in outfit.html & outfit.css
 // -----------------------------------------------------------------------------
 runTest("outfit.html & outfit.css include editorial Lookbook UI elements and styling", () => {
-  const html = fs.readFileSync(path.resolve(__dirname, "../outfit.html"), "utf8");
-  const css = fs.readFileSync(path.resolve(__dirname, "../outfit.css"), "utf8");
+  const html = fs.readFileSync(path.resolve(__dirname, "../frontend/outfit.html"), "utf8");
+  const css = fs.readFileSync(path.resolve(__dirname, "../frontend/styles/outfit.css"), "utf8");
 
   // Context bar and badges
   assert.ok(html.includes("id=\"lookbook-context-bar\""), "outfit.html must contain #lookbook-context-bar");
@@ -343,7 +343,7 @@ runTest("outfit.html & outfit.css include editorial Lookbook UI elements and sty
 // Test 10: Dynamic Browser Integration in outfit.js
 // -----------------------------------------------------------------------------
 runTest("outfit.js renderOutfitGallery renders Lookbook cards with terrain and ensemble metadata", () => {
-  const js = fs.readFileSync(path.resolve(__dirname, "../outfit.js"), "utf8");
+  const js = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/outfit.js"), "utf8");
 
   // Check that renderOutfitGallery uses lookbook-card
   assert.ok(js.includes("lookbook-card"), "outfit.js must construct .lookbook-card elements");

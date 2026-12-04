@@ -19,14 +19,14 @@ console.log("  WANDERINDIA V2 - TICKET ANTI-07 VERIFICATION TEST SUITE       ");
 console.log("================================================================\n");
 
 // Read codebases
-const plannerJsCode = fs.readFileSync(path.join(__dirname, "../planner.js"), "utf8");
-const plannerHtmlCode = fs.readFileSync(path.join(__dirname, "../planner.html"), "utf8");
-const plannerCssCode = fs.readFileSync(path.join(__dirname, "../planner.css"), "utf8");
+const plannerJsCode = fs.readFileSync(path.join(__dirname, "../frontend/scripts/planner.js"), "utf8");
+const plannerHtmlCode = fs.readFileSync(path.join(__dirname, "../frontend/planner.html"), "utf8");
+const plannerCssCode = fs.readFileSync(path.join(__dirname, "../frontend/styles/planner.css"), "utf8");
 
 // Load engines
-const budgetEngine = require("../planner-budget-engine.js");
-const travellerEngine = require("../planner-traveller-engine.js");
-const ratesStore = require("../data/planner-rates.js");
+const budgetEngine = require("../frontend/scripts/planner-budget-engine.js");
+const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
+const ratesStore = require("../frontend/data/planner-rates.js");
 
 function createMockEnvironment() {
   const elements = {};

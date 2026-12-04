@@ -43,8 +43,8 @@ console.log("  WANDERINDIA V2 - TICKET ANTI-02 VERIFICATION TEST SUITE       ");
 console.log("================================================================\n");
 
 // Load modules
-const travellerEngine = require("../planner-traveller-engine.js");
-const plannerModule = require("../planner.js");
+const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
+const plannerModule = require("../frontend/scripts/planner.js");
 
 // -----------------------------------------------------------------------------
 // Helper: Create a lightweight simulated DOM + LocalStorage environment
@@ -264,8 +264,8 @@ function createSimulatedEnv(initialStorage = {}) {
     location: { search: "" },
     innerWidth: 1024,
     print: () => {},
-    WANDERINDIA_PLANNER_RATES: require("../data/planner-rates.js"),
-    WANDERINDIA_BUDGET_ENGINE: require("../planner-budget-engine.js"),
+    WANDERINDIA_PLANNER_RATES: require("../frontend/data/planner-rates.js"),
+    WANDERINDIA_BUDGET_ENGINE: require("../frontend/scripts/planner-budget-engine.js"),
     WANDERINDIA_TRAVELLER_ENGINE: travellerEngine
   };
 
@@ -392,7 +392,7 @@ runTest("Page load preserves exact original serialized V1 string without automat
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -452,7 +452,7 @@ runTest("Multiple simulated reloads retain original V1 data without unintended w
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   // First page load
   const context1 = vm.createContext({
@@ -501,7 +501,7 @@ runTest("Explicit user-triggered Save Trip writes canonical V2 schema", () => {
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -595,7 +595,7 @@ runTest("Loading an already-saved V2 trip restores all V2 fields without adaptat
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -649,7 +649,7 @@ runTest("Malformed JSON in localStorage is handled safely without destroying sto
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -691,7 +691,7 @@ runTest("Non-object or Array JSON in localStorage is handled safely without dest
   });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -722,7 +722,7 @@ runTest("Clear saved trip action removes data cleanly and clears in-memory state
   const env = createSimulatedEnv({ wanderindia_saved_trip: storedTrip });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -758,7 +758,7 @@ runTest("Reset Form action resets form inputs but preserves saved trip in localS
   const env = createSimulatedEnv({ wanderindia_saved_trip: storedTrip });
 
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -865,7 +865,7 @@ runTest("Corrupted V2 payload with schema_version 2.0 is safely rejected on load
 
   const env = createSimulatedEnv({ wanderindia_saved_trip: corruptedV2 });
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -898,7 +898,7 @@ runTest("Corrupted V2 payload with schema_version 2.0 is safely rejected on load
 runTest("All 6 expense categories preserve 5 canonical fields (amount, currency, status, notes, source)", () => {
   const env = createSimulatedEnv();
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,

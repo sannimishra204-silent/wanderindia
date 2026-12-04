@@ -41,7 +41,7 @@ console.log("  WANDERINDIA - TICKET ANTI-10 VERIFICATION TEST SUITE          ");
 console.log("  Destination-Wise Outfit Expansion, Filters & Licensing        ");
 console.log("================================================================\n");
 
-const visualLibPath = path.resolve(__dirname, "../data/visual-library.js");
+const visualLibPath = path.resolve(__dirname, "../frontend/data/visual-library.js");
 const visualLib = require(visualLibPath);
 
 const ALL_DESTINATIONS = [
@@ -230,9 +230,9 @@ runTest("Search filters strictly within selected destination and returns empty a
 // Test 8: UI Controls in outfit.html, outfit.css, outfit.js & Print Contract
 // -----------------------------------------------------------------------------
 runTest("outfit.html, outfit.css, and outfit.js include seasonal filters, search, solo tab, and print support", () => {
-  const html = fs.readFileSync(path.resolve(__dirname, "../outfit.html"), "utf8");
-  const css = fs.readFileSync(path.resolve(__dirname, "../outfit.css"), "utf8");
-  const js = fs.readFileSync(path.resolve(__dirname, "../outfit.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(__dirname, "../frontend/outfit.html"), "utf8");
+  const css = fs.readFileSync(path.resolve(__dirname, "../frontend/styles/outfit.css"), "utf8");
+  const js = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/outfit.js"), "utf8");
 
   assert.ok(html.includes('data-category="solo"'), "outfit.html must have Solo filter tab");
   assert.ok(html.includes('id="outfit-season-tabs"'), "outfit.html must have seasonal filter tabs");

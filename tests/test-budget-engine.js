@@ -14,7 +14,7 @@
 const assert = require('assert');
 const path = require('path');
 
-const enginePath = path.join(__dirname, '..', 'planner-budget-engine.js');
+const enginePath = path.join(__dirname, '..', 'frontend', 'scripts', 'planner-budget-engine.js');
 const engine = require(enginePath);
 
 console.log('================================================================');
@@ -372,7 +372,7 @@ runTest(17, 'Rounding behavior with integer paise prevents float inaccuracies', 
 });
 
 runTest(18, 'Existing V1 planner and calculateBudget remain completely intact', () => {
-  const v1Planner = require(path.join(__dirname, '..', 'planner.js'));
+  const v1Planner = require(path.join(__dirname, '..', 'frontend', 'scripts', 'planner.js'));
   assert(typeof v1Planner.calculateBudget === 'function', 'V1 calculateBudget must exist');
   assert(v1Planner.PLANNER_DESTINATIONS, 'V1 destinations must exist');
   assert(v1Planner.ALIASES, 'V1 aliases must exist');

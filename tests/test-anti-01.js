@@ -46,7 +46,7 @@ console.log("================================================================");
 console.log("  WANDERINDIA V2 - TICKET ANTI-01 VERIFICATION TEST SUITE       ");
 console.log("================================================================\n");
 
-const htmlPath = path.resolve(__dirname, "../planner.html");
+const htmlPath = path.resolve(__dirname, "../frontend/planner.html");
 const htmlContent = fs.readFileSync(htmlPath, "utf8");
 
 // -----------------------------------------------------------------------------
@@ -63,9 +63,9 @@ runTest("planner.html contains all 5 scripts in the exact required sequence", ()
   const expectedOrder = [
     "data/discovery.js",
     "data/planner-rates.js",
-    "planner-budget-engine.js",
-    "planner-traveller-engine.js",
-    "planner.js"
+    "scripts/planner-budget-engine.js",
+    "scripts/planner-traveller-engine.js",
+    "scripts/planner.js"
   ];
 
   assert.strictEqual(scriptSources.length, 5, `Expected 5 scripts, found: ${scriptSources.length}`);
@@ -81,13 +81,13 @@ runTest("All referenced script files physically exist on disk", () => {
   const scripts = [
     "data/discovery.js",
     "data/planner-rates.js",
-    "planner-budget-engine.js",
-    "planner-traveller-engine.js",
-    "planner.js"
+    "scripts/planner-budget-engine.js",
+    "scripts/planner-traveller-engine.js",
+    "scripts/planner.js"
   ];
 
   scripts.forEach(scriptRel => {
-    const absPath = path.resolve(__dirname, "..", scriptRel);
+    const absPath = path.resolve(__dirname, "..", "frontend", scriptRel);
     assert.strictEqual(fs.existsSync(absPath), true, `File must exist: ${absPath}`);
   });
 });
@@ -99,9 +99,9 @@ runTest("Simulated browser execution defines all 3 V2 global namespaces", () => 
   const simulatedWindow = {};
   global.window = simulatedWindow;
 
-  const ratesCode = fs.readFileSync(path.resolve(__dirname, "../data/planner-rates.js"), "utf8");
-  const budgetCode = fs.readFileSync(path.resolve(__dirname, "../planner-budget-engine.js"), "utf8");
-  const travellerCode = fs.readFileSync(path.resolve(__dirname, "../planner-traveller-engine.js"), "utf8");
+  const ratesCode = fs.readFileSync(path.resolve(__dirname, "../frontend/data/planner-rates.js"), "utf8");
+  const budgetCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner-budget-engine.js"), "utf8");
+  const travellerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner-traveller-engine.js"), "utf8");
 
   const vm = require("vm");
   const context = vm.createContext({ window: simulatedWindow, console: console });
@@ -129,8 +129,8 @@ runTest("Simulated browser execution defines all 3 V2 global namespaces", () => 
 // 4. Inter-Module Pipeline Sanity Check
 // -----------------------------------------------------------------------------
 runTest("V2 engines interoperate without error or floating-point drift", () => {
-  const travellerEngine = require("../planner-traveller-engine.js");
-  const budgetEngine = require("../planner-budget-engine.js");
+  const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
+  const budgetEngine = require("../frontend/scripts/planner-budget-engine.js");
 
   const roomsSugg = travellerEngine.calculateSuggestedRooms(2, 1, 0);
   assert.strictEqual(roomsSugg.suggestedRooms, 1);

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const filePath = path.resolve(__dirname, '../data/visual-library.js');
+const filePath = path.resolve(__dirname, '../frontend/data/visual-library.js');
 
 // Load current data structures by evaluating or requiring
 const vl = require(filePath);

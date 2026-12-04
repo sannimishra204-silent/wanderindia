@@ -49,10 +49,10 @@ console.log("  WANDERINDIA V2 - TICKET ANTI-04 VERIFICATION TEST SUITE       ");
 console.log("================================================================\n");
 
 // Read script files
-const ratesCode = fs.readFileSync(path.join(__dirname, "../data/planner-rates.js"), "utf8");
-const budgetEngineCode = fs.readFileSync(path.join(__dirname, "../planner-budget-engine.js"), "utf8");
-const travellerEngineCode = fs.readFileSync(path.join(__dirname, "../planner-traveller-engine.js"), "utf8");
-const plannerCode = fs.readFileSync(path.join(__dirname, "../planner.js"), "utf8");
+const ratesCode = fs.readFileSync(path.join(__dirname, "../frontend/data/planner-rates.js"), "utf8");
+const budgetEngineCode = fs.readFileSync(path.join(__dirname, "../frontend/scripts/planner-budget-engine.js"), "utf8");
+const travellerEngineCode = fs.readFileSync(path.join(__dirname, "../frontend/scripts/planner-traveller-engine.js"), "utf8");
+const plannerCode = fs.readFileSync(path.join(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
 // Helper to create simulated browser environment
 function createSimulatedEnv(initialStorage = {}) {

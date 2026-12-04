@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const file = './data/visual-library.js';
+const file = './frontend/data/visual-library.js';
 let content = fs.readFileSync(file, 'utf8');
 
 // Distinct curated URLs for the 12 duplicated activities:

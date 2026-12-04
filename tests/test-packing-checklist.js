@@ -28,14 +28,14 @@ console.log("================================================================");
 console.log("  WANDERINDIA - PACKING CHECKLIST & LOOKBOOK UPGRADE TEST SUITE ");
 console.log("================================================================\n");
 
-const outfitDataPath = path.resolve(__dirname, "../data/outfits-data.js");
+const outfitDataPath = path.resolve(__dirname, "../frontend/data/outfits-data.js");
 const outfitData = require(outfitDataPath);
 global.WANDERINDIA_OUTFIT_DATA = outfitData;
 
-const enginePath = path.resolve(__dirname, "../planner-outfit-engine.js");
+const enginePath = path.resolve(__dirname, "../frontend/scripts/planner-outfit-engine.js");
 const outfitEngine = require(enginePath);
 
-const visualLibPath = path.resolve(__dirname, "../data/visual-library.js");
+const visualLibPath = path.resolve(__dirname, "../frontend/data/visual-library.js");
 const visualLib = require(visualLibPath);
 
 // Test 1: Engine exposes full interactive packing API
@@ -185,11 +185,11 @@ runTest("generatePrintableGuideHTML outputs customized item quantities, units, a
 
 // Test 7: DOM & integration contracts across outfit and planner files
 runTest("outfit.html, outfit.js, planner.html, planner.js, and CSS expose shared checklist hooks", () => {
-  const outfitHtml = fs.readFileSync(path.resolve(__dirname, "../outfit.html"), "utf8");
-  const outfitJs = fs.readFileSync(path.resolve(__dirname, "../outfit.js"), "utf8");
-  const plannerHtml = fs.readFileSync(path.resolve(__dirname, "../planner.html"), "utf8");
-  const plannerJs = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
-  const plannerCss = fs.readFileSync(path.resolve(__dirname, "../planner.css"), "utf8");
+  const outfitHtml = fs.readFileSync(path.resolve(__dirname, "../frontend/outfit.html"), "utf8");
+  const outfitJs = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/outfit.js"), "utf8");
+  const plannerHtml = fs.readFileSync(path.resolve(__dirname, "../frontend/planner.html"), "utf8");
+  const plannerJs = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
+  const plannerCss = fs.readFileSync(path.resolve(__dirname, "../frontend/styles/planner.css"), "utf8");
 
   assert(outfitHtml.includes('id="packing-toolbar"'), "outfit.html missing #packing-toolbar");
   assert(outfitHtml.includes('id="packing-columns-grid"'), "outfit.html missing #packing-columns-grid");

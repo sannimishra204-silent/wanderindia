@@ -34,8 +34,8 @@ function runTest(testName, fn) {
   }
 }
 
-const htmlPath = path.resolve(__dirname, "../planner.html");
-const cssPath = path.resolve(__dirname, "../planner.css");
+const htmlPath = path.resolve(__dirname, "../frontend/planner.html");
+const cssPath = path.resolve(__dirname, "../frontend/styles/planner.css");
 const htmlContent = fs.readFileSync(htmlPath, "utf-8");
 const cssContent = fs.readFileSync(cssPath, "utf-8");
 
@@ -161,8 +161,8 @@ runTest("Source fields have required helper text and placeholder='Example: Hotel
 // 7. Calculation Engines & Canonical Contracts Remain Strictly Untouched
 // -----------------------------------------------------------------------------
 runTest("Engines and public APIs remain completely intact", () => {
-  const budgetEngine = require("../planner-budget-engine.js");
-  const travellerEngine = require("../planner-traveller-engine.js");
+  const budgetEngine = require("../frontend/scripts/planner-budget-engine.js");
+  const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
 
   assert.deepStrictEqual(
     budgetEngine.VALID_STATUSES,

@@ -22,8 +22,8 @@ const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
 
-const outfitEngine = require("../planner-outfit-engine.js");
-const outfitsData = require("../data/outfits-data.js");
+const outfitEngine = require("../frontend/scripts/planner-outfit-engine.js");
+const outfitsData = require("../frontend/data/outfits-data.js");
 
 let totalTests = 0;
 let passedTests = 0;
@@ -269,8 +269,8 @@ runTest("Printable guide HTML generates semantic, print-optimized document marku
 // Test 11: DOM Integration in planner.html & planner.js
 // -----------------------------------------------------------------------------
 runTest("planner.html and planner.js contain all required ANTI-08 DOM hooks and listeners", () => {
-  const htmlContent = fs.readFileSync(path.resolve(__dirname, "../planner.html"), "utf8");
-  const jsContent = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const htmlContent = fs.readFileSync(path.resolve(__dirname, "../frontend/planner.html"), "utf8");
+  const jsContent = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   // Check planner.html
   assert(htmlContent.includes('id="travel-month"'), "planner.html must contain #travel-month select");
@@ -285,7 +285,7 @@ runTest("planner.html and planner.js contain all required ANTI-08 DOM hooks and 
   assert(htmlContent.includes('id="btn-print-outfit-guide"'), "planner.html must contain #btn-print-outfit-guide");
   assert(htmlContent.includes('id="wanderindia-print-container"'), "planner.html must contain #wanderindia-print-container");
   assert(htmlContent.includes('src="data/outfits-data.js"'), "planner.html must load data/outfits-data.js");
-  assert(htmlContent.includes('src="planner-outfit-engine.js"'), "planner.html must load planner-outfit-engine.js");
+  assert(htmlContent.includes('src="scripts/planner-outfit-engine.js"'), "planner.html must load scripts/planner-outfit-engine.js");
 
   // Check planner.js
   assert(jsContent.includes('document.querySelector("#travel-month")'), "planner.js must query #travel-month");

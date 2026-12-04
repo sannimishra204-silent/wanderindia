@@ -46,7 +46,7 @@ console.log("  Standalone Outfit Guide + Destination Visual Library          ");
 console.log("================================================================\n");
 
 // Load visual library
-const visualLibPath = path.resolve(__dirname, "../data/visual-library.js");
+const visualLibPath = path.resolve(__dirname, "../frontend/data/visual-library.js");
 const visualLib = require(visualLibPath);
 
 // -----------------------------------------------------------------------------
@@ -234,7 +234,7 @@ runTest("Image Attribution Registry has complete 12-field schema and valid licen
 // Test 6: Standalone Outfit Guide HTML Structure & Accessibility
 // -----------------------------------------------------------------------------
 runTest("outfit.html contains semantic landmarks, accessible controls, and required sections", () => {
-  const outfitHtmlPath = path.resolve(__dirname, "../outfit.html");
+  const outfitHtmlPath = path.resolve(__dirname, "../frontend/outfit.html");
   assert.ok(fs.existsSync(outfitHtmlPath), "outfit.html must exist on disk");
   const html = fs.readFileSync(outfitHtmlPath, "utf8");
 
@@ -281,7 +281,7 @@ runTest("outfit.html contains semantic landmarks, accessible controls, and requi
 // Test 7: Standalone Outfit Guide CSS Completeness & Media Queries
 // -----------------------------------------------------------------------------
 runTest("outfit.css contains responsive grid layouts and print media styles", () => {
-  const outfitCssPath = path.resolve(__dirname, "../outfit.css");
+  const outfitCssPath = path.resolve(__dirname, "../frontend/styles/outfit.css");
   assert.ok(fs.existsSync(outfitCssPath), "outfit.css must exist on disk");
   const css = fs.readFileSync(outfitCssPath, "utf8");
 
@@ -303,7 +303,7 @@ runTest("outfit.css contains responsive grid layouts and print media styles", ()
 // Test 8: Planner-to-Outfit and Outfit-to-Planner Handoff Contract
 // -----------------------------------------------------------------------------
 runTest("Planner and Outfit guide have reciprocal links and synchronized parameters", () => {
-  const plannerHtmlPath = path.resolve(__dirname, "../planner.html");
+  const plannerHtmlPath = path.resolve(__dirname, "../frontend/planner.html");
   const plannerHtml = fs.readFileSync(plannerHtmlPath, "utf8");
 
   // Planner contains link to outfit.html in nav and CTA
@@ -311,13 +311,13 @@ runTest("Planner and Outfit guide have reciprocal links and synchronized paramet
   assert.ok(plannerHtml.includes('id="btn-open-standalone-outfit"'), "planner.html must have #btn-open-standalone-outfit");
 
   // Planner JS dynamically updates handoff href
-  const plannerJsPath = path.resolve(__dirname, "../planner.js");
+  const plannerJsPath = path.resolve(__dirname, "../frontend/scripts/planner.js");
   const plannerJs = fs.readFileSync(plannerJsPath, "utf8");
   assert.ok(plannerJs.includes("btnOpenStandaloneOutfit.href"), "planner.js must update btnOpenStandaloneOutfit href");
   assert.ok(plannerJs.includes("outfit.html?destination="), "planner.js must pass destination parameter to outfit.html");
 
   // Outfit JS parses URL parameters
-  const outfitJsPath = path.resolve(__dirname, "../outfit.js");
+  const outfitJsPath = path.resolve(__dirname, "../frontend/scripts/outfit.js");
   const outfitJs = fs.readFileSync(outfitJsPath, "utf8");
   assert.ok(outfitJs.includes("URLSearchParams"), "outfit.js must parse query params with URLSearchParams");
   assert.ok(outfitJs.includes("handoffBackLink.href"), "outfit.js must update back link to planner.html");
@@ -327,7 +327,7 @@ runTest("Planner and Outfit guide have reciprocal links and synchronized paramet
 // Test 9: Fallback Image Handling & Error Recovery
 // -----------------------------------------------------------------------------
 runTest("Image error handling uses graceful SVG / data URI fallbacks", () => {
-  const outfitJsPath = path.resolve(__dirname, "../outfit.js");
+  const outfitJsPath = path.resolve(__dirname, "../frontend/scripts/outfit.js");
   const outfitJs = fs.readFileSync(outfitJsPath, "utf8");
 
   // Verify onerror handler presence
@@ -349,7 +349,7 @@ runTest("Image error handling uses graceful SVG / data URI fallbacks", () => {
 // Test 10: Copy Defect QA-DEF-01 Resolution in planner.html
 // -----------------------------------------------------------------------------
 runTest("planner.html copy uses 'climatological normals' instead of 'climate forecast'", () => {
-  const plannerHtmlPath = path.resolve(__dirname, "../planner.html");
+  const plannerHtmlPath = path.resolve(__dirname, "../frontend/planner.html");
   const plannerHtml = fs.readFileSync(plannerHtmlPath, "utf8");
 
   assert.strictEqual(

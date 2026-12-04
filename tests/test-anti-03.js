@@ -56,9 +56,9 @@ console.log("  WANDERINDIA V2 - TICKET ANTI-03 VERIFICATION TEST SUITE       ");
 console.log("================================================================\n");
 
 // Load modules
-const travellerEngine = require("../planner-traveller-engine.js");
-const budgetEngine = require("../planner-budget-engine.js");
-const plannerModule = require("../planner.js");
+const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
+const budgetEngine = require("../frontend/scripts/planner-budget-engine.js");
+const plannerModule = require("../frontend/scripts/planner.js");
 
 // -----------------------------------------------------------------------------
 // Helper: Generator for a canonical base valid V2 payload
@@ -274,7 +274,7 @@ function createSimulatedEnv(initialStorage = {}) {
     location: { search: "" },
     innerWidth: 1024,
     print: () => {},
-    WANDERINDIA_PLANNER_RATES: require("../data/planner-rates.js"),
+    WANDERINDIA_PLANNER_RATES: require("../frontend/data/planner-rates.js"),
     WANDERINDIA_BUDGET_ENGINE: budgetEngine,
     WANDERINDIA_TRAVELLER_ENGINE: travellerEngine
   };
@@ -530,7 +530,7 @@ runTest("Test 17: Invalid V2 payload is rejected on restoration with polite user
 
   const env = createSimulatedEnv({ wanderindia_saved_trip: invalidV2 });
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -572,7 +572,7 @@ runTest("Test 18: Invalid V2 localStorage content remains byte-for-byte unchange
 
   const env = createSimulatedEnv({ wanderindia_saved_trip: invalidV2 });
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -605,7 +605,7 @@ runTest("Test 19: Valid V2 payload restores accurately without storage mutation"
 
   const env = createSimulatedEnv({ wanderindia_saved_trip: validJson });
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,
@@ -667,7 +667,7 @@ runTest("Test 20: Existing V1 compatibility and explicit Save Trip behavior rema
 
   const env = createSimulatedEnv({ wanderindia_saved_trip: legacyV1 });
   const vm = require("vm");
-  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../planner.js"), "utf8");
+  const plannerCode = fs.readFileSync(path.resolve(__dirname, "../frontend/scripts/planner.js"), "utf8");
 
   const context = vm.createContext({
     window: env.window,

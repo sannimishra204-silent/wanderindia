@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const targetFile = path.resolve('./data/visual-library.js');
+const targetFile = path.resolve('./frontend/data/visual-library.js');
 const scratchDir = 'C:\\Users\\sanni mishra\\.gemini\\antigravity\\brain\\b8f56ac1-e18b-49c7-bb05-be7d1878e071\\scratch';
 
 // 1. Load the 80 verified modular looks

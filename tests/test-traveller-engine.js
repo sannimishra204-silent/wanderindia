@@ -7,8 +7,8 @@
  */
 
 const assert = require("assert");
-const travellerEngine = require("../planner-traveller-engine.js");
-const budgetEngine = require("../planner-budget-engine.js");
+const travellerEngine = require("../frontend/scripts/planner-traveller-engine.js");
+const budgetEngine = require("../frontend/scripts/planner-budget-engine.js");
 
 let totalTests = 0;
 let passedTests = 0;
